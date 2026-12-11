@@ -476,14 +476,87 @@ def owners_text(rows: list[dict]) -> str:
 # ---------------------------------------------------------------- the owner runner
 
 
-def _source_dir(module: str) -> str | None:
-    """The folder to put on PYTHONPATH so `module` is this env's copy: an editable source tree only (a site-packages
-    folder would bring every other package with it)."""
-    spec = importlib.util.find_spec(module)
-    if spec is None or not spec.origin:
-        return None
-    folder = Path(spec.origin).resolve().parent.parent
-    return None if "site-packages" in folder.parts or "dist-packages" in folder.parts else str(folder)
+def driver_paths(repo: Path) -> tuple[list[str], list[str]]:
+    """(front, back) of the runner's sys.path for a driver repo: its own source tree goes first; its venv's site-packages
+    (the vendor SDKs only it needs: pyrealsense2, the OBSBOT SDK) go behind the runner's own packages."""
+    repo = Path(repo)
+    front = [str(repo / "src")] if (repo / "src").is_dir() else []
+    back = sorted(str(folder) for folder in (repo / ".venv" / "lib").glob("python*/site-packages") if folder.is_dir())
+    return front, back
+
+
+def runner_version_problem(repo: Path) -> str | None:
+    """Why the runner cannot load this driver's libraries (a different Python minor: compiled SDKs would not load)."""
+    mine = f"python{sys.version_info.major}.{sys.version_info.minor}"
+    theirs = sorted(folder.parent.name for folder in (Path(repo) / ".venv" / "lib").glob("python*/site-packages"))
+    if theirs and mine not in theirs:
+        return (f"{Path(repo).name}'s env is {', '.join(theirs)} but the runner is {mine}: its compiled libraries would "
+                f"not load; pin the driver to {mine}")
+    return None
+
+
+def compose(repo: Path) -> None:
+    """In the runner process: put the driver on sys.path (front: its code; back: its site-packages, .pth files read)."""
+    import site  # noqa: PLC0415
+
+    front, back = driver_paths(repo)
+    sys.path[:0] = [folder for folder in front if folder not in sys.path]
+    for folder in back:
+        site.addsitedir(folder)  # appends: the runner's robot_msgs / robot_models / like_keras win
+
+
+# WHY these imports in the probe: they are what `serve` and the default wrapper import before the driver's code runs
+RUNNER_IMPORTS = ("robot_drivers.launcher", "like_keras", "like_keras.names", "robot_msgs.control")
+PART_IMPORTS = ("robot_drivers.component", "robot_drivers.switch", "robot_drivers.ideal")
+
+
+def probe_runner(repo: Path, targets: list[tuple[str, str]], *, python: list[str] | None = None,
+                 timeout_s: float = 300) -> dict[str, str]:
+    """THE runner gate: ``{what: why}`` for everything that does not import as the owner will run it, i.e. the runner
+    interpreter + compose(repo) (behind the no-device sandbox: importing a vendor SDK never reaches hardware). `targets`
+    is [(kind, "module:callable")]; a part also needs the default wrapper. {} = it will start."""
+    from robot_drivers import registry  # noqa: PLC0415
+
+    problems = {}
+    if mismatch := runner_version_problem(repo):
+        problems["python"] = mismatch
+    modules = list(RUNNER_IMPORTS) + (list(PART_IMPORTS) if any(kind == "part" for kind, _ in targets) else [])
+    script = ("import importlib, json, sys\n"
+              "from robot_drivers import launcher\n"
+              "launcher.compose(sys.argv[1])\n"
+              "failed = {}\n"
+              "for name in json.loads(sys.argv[2]):\n"
+              "    try:\n"
+              "        importlib.import_module(name)\n"
+              "    except BaseException as error:\n"
+              "        failed[name] = f'{type(error).__name__}: {error}'\n"
+              "for target in json.loads(sys.argv[3]):\n"
+              "    try:\n"
+              "        launcher._target(target)\n"
+              "    except BaseException as error:\n"
+              "        failed[target] = f'{type(error).__name__}: {error}'\n"
+              "print(json.dumps(failed))\n")
+    command = [*(python or [*registry.NO_DEVICE, sys.executable]), "-I", "-c", script, str(repo), json.dumps(modules),
+               json.dumps(sorted({target for _, target in targets}))]
+    done = subprocess.run(command, cwd=repo, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, timeout=timeout_s)
+    if done.returncode != 0 or not done.stdout.strip():
+        problems["runner"] = (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
+        return problems
+    return {**problems, **json.loads(done.stdout.strip().splitlines()[-1])}
+
+
+def verify_deployment(path: Path, *, probe=None) -> list[str]:
+    """The deployed-env gate for one pinned driver: each part / owner it declares imports in the runner stack."""
+    from robot_drivers import devices, registry  # noqa: PLC0415
+
+    targets = sorted({("owner" if m.owner else "part", m.owner or m.part) for d in registry.load(Path(path))
+                      for m in d.matches if (m.owner or m.part) and devices.TARGET.match(m.owner or m.part)})
+    if not targets:
+        return []
+    failed = (probe or probe_runner)(Path(path), targets)
+    return [f"does not start in the runner stack (robot_drivers' interpreter + the driver): {what}: {why}"
+            for what, why in sorted(failed.items())]
 
 
 def owner(device: str, *, replace: bool = False, queue: bool = True, execute=os.execve) -> int:
@@ -512,19 +585,23 @@ def owner(device: str, *, replace: bool = False, queue: bool = True, execute=os.
         return 0
     claim = claims[0]
     repo = Path(claim.repo)
-    python = repo / ".venv" / "bin" / "python"
-    python = python if python.is_file() else Path(sys.executable)
-    # WHY prepend these source trees (PEP 0006 amendment): the runner, the name lock and the default wrapper are one
-    # version on a machine; a driver's env may pin older copies of robot_drivers / like_keras that predate them.
-    paths = [str(repo / "src")] if (repo / "src").is_dir() else []
-    paths += [folder for module in ("robot_drivers", "like_keras", "robot_components") if (folder := _source_dir(module))]
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(dict.fromkeys([*paths, os.environ.get("PYTHONPATH", "")])).strip(
-        os.pathsep)}
+    mismatch = runner_version_problem(repo)
+    if mismatch:
+        print(f"robot-drivers owner {device}: refused: {mismatch}", file=sys.stderr, flush=True)
+        return EXIT_REFUSED
+    # WHY the launcher's own interpreter, not the driver's (PEP 0006 amendment "one runner stack"): the runner, the name
+    # lock, the default wrapper AND the message/model packages they import (robot_msgs, robot_models, robot_diagnostics,
+    # robot_state_machine, like_keras, robot_components) are one version, the one robot_drivers' tests ran. Prepending a
+    # few source trees onto the driver's env mixed a new robot_drivers with the driver's older robot_msgs / robot_models
+    # (2026-12-11: the D405 and PIXY owners died on ImportError). The driver adds only its code (front) and its own
+    # third-party libraries (its venv's site-packages, behind ours): compose().
+    python = Path(sys.executable)
+    env = dict(os.environ)
     key = (usb.address if usb else address)
     from robot_msgs.control import address_key  # noqa: PLC0415
 
     argv = [str(python), "-m", "robot_drivers.launcher", "serve", "--name", name, "--device", address_key(key),
-            "--target", claim.owner, "--kind", claim.kind, *(["--part-type", claim.part_type] if claim.part_type else []),
+            "--target", claim.owner, "--kind", claim.kind, "--driver-repo", str(repo), *(["--part-type", claim.part_type] if claim.part_type else []),
             *(["--replace"] if replace else []),
             *([] if queue else ["--no-queue"])]
     print(f"robot-drivers owner {device}: {decided.why} ({claim.driver}, {python})", flush=True)
@@ -573,12 +650,14 @@ def _sd_notify(text: str) -> None:
 
 
 def serve(name: str, device_key: str, target: str, kind: str, *, part_type: str | None = None, replace: bool = False,
-          queue: bool = True) -> int:
+          queue: bool = True, driver_repo: str | None = None) -> int:
     """In the driver's env: hold `name` (like_keras.names.own), build from the declared target with the device, serve it,
     tell systemd it is ready; on a replace request hand over and wait in line. Returns own()'s code."""
     from like_keras import names  # noqa: PLC0415
     from robot_msgs.control import parse_address_key  # noqa: PLC0415
 
+    if driver_repo:
+        compose(Path(driver_repo))
     address = parse_address_key(device_key)
     function = _target(target)
 
@@ -744,6 +823,8 @@ def add_commands(sub) -> None:
     deployer.add_argument("repos", nargs="*", type=Path, help="driver repos (default: every registered one under ~)")
     deployer.add_argument("--sha", help="pin this commit instead of origin/main (a rollback), through the same gate")
     deployer.add_argument("--list", action="store_true", help="each deployed driver's sha; 'update available'")
+    deployer.add_argument("--verify", action="store_true",
+                          help="import every deployed driver in the runner stack, as its owner will (exit 1 on red)")
     for parser in (launcher, lister, runner):
         parser.add_argument("--roots", nargs="*", type=Path, default=None,
                             help="development only: read these folders' */robot-driver.toml instead of the deployment")
@@ -758,6 +839,13 @@ def run_command(args) -> int:
         if args.list:
             print(deploy.status_text(deploy.status()))
             return 0
+        if args.verify:
+            found = deploy.verify_all()
+            for name, problems in sorted(found.items()):
+                print(f"{'FAIL' if problems else 'ok  '} {name}")
+                for problem in problems:
+                    print(f"  - {problem}")
+            return 1 if any(found.values()) else 0
         if args.sha and len(args.repos) != 1:
             print("robot-drivers deploy --sha pins one driver: name its repo", file=sys.stderr)
             return 2
@@ -815,14 +903,16 @@ def main(argv: list[str] | None = None) -> int:
     server.add_argument("--part-type", default=None)
     server.add_argument("--replace", action="store_true")
     server.add_argument("--no-queue", action="store_true")
+    server.add_argument("--driver-repo", default=None)
     args = parser.parse_args(argv)
     if args.command == "serve":
         return serve(args.name, args.device, args.target, args.kind, part_type=args.part_type, replace=args.replace,
-                     queue=not args.no_queue)
+                     queue=not args.no_queue, driver_repo=args.driver_repo)
     return run_command(args)
 
 
-__all__ = ["EXIT_REFUSED", "EXIT_REPLACED", "Claim", "Plan", "Refused", "Seen", "claims_for", "declarations", "device_name",
+__all__ = ["EXIT_REFUSED", "EXIT_REPLACED", "Claim", "Plan", "Refused", "Seen", "claims_for", "compose", "declarations", "device_name",
+           "driver_paths", "probe_runner", "runner_version_problem", "verify_deployment",
            "name_of_instance", "unit_instance",
            "install_rules", "launch", "owner", "owners", "part_deployment", "plan", "resolve", "serve", "udev_rules",
            "unit_files", "unit_of"]

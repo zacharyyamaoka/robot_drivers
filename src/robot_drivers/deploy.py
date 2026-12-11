@@ -86,11 +86,23 @@ def _check(path: Path):
     return registry.check(path)
 
 
-def deploy(repo: Path, *, sha: str | None = None, checker=None, sync=None, fetch: bool = True) -> Result:
+def _verify(path: Path) -> list[str]:
+    from robot_drivers import launcher  # noqa: PLC0415
+
+    return launcher.verify_deployment(path)
+
+
+def verify_all(*, verify=None) -> dict[str, list[str]]:
+    """name -> problems for every deployed driver, read in the runner stack as the owner would (moves nothing)."""
+    verify = verify or _verify
+    return {path.name: list(verify(path)) for path in deployed_repos()}
+
+
+def deploy(repo: Path, *, sha: str | None = None, checker=None, sync=None, verify=None, fetch: bool = True) -> Result:
     """Check `repo`'s origin/main (or `sha`) in a candidate worktree; green moves the pin, red keeps the previous one."""
     repo = Path(repo).resolve()
     name = repo.name
-    checker, sync = checker or _check, sync or _sync
+    checker, sync, verify = checker or _check, sync or _sync, verify or _verify
     if fetch:
         _git(repo, "fetch", "-q", "origin", check=False)  # WHY not fatal: offline, the last fetched origin/main is used
     target = _git(repo, "rev-parse", "--verify", f"{sha or 'origin/main'}^{{commit}}")
@@ -115,6 +127,17 @@ def deploy(repo: Path, *, sha: str | None = None, checker=None, sync=None, fetch
     else:
         _git(repo, "worktree", "add", "-q", "--detach", str(final), target)
     sync(final)
+    # WHY a second gate after the sync (2026-12-11): the repo check imports targets in the driver's own env, but the
+    # owner runs them in the runner stack (launcher.compose); only the synced deployment can be imported that way. Red
+    # puts the previous pin back, so a deployment never points at code that will not start.
+    late = list(verify(final))
+    if late:
+        if previous and previous != target:
+            _git(final, "checkout", "-q", "--detach", previous)
+            sync(final)
+        elif not previous:
+            _git(repo, "worktree", "remove", "--force", str(final), check=False)
+        return Result(name, target, False, late, previous)
     data = records()
     data[name] = {"sha": target, "repo": str(repo), "deployed_at": dt.datetime.now(dt.timezone.utc).isoformat(
         timespec="seconds"), "previous": previous}

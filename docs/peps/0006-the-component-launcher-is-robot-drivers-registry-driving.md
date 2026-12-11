@@ -465,3 +465,29 @@ Supersedes item 2's "only a device with a serial starts on plug-in". The OBSBOT 
   --action=add`. An owner still starts only on a device's first activation (`systemd.device(5)`), so a device plugged
   before the rules needs a replug or `robot-drivers launch`.
 
+
+### 2026-12-11 · One runner stack: owners run on robot_drivers' interpreter, and the gate imports what will run
+
+**What broke.** With Zach's real devices plugged in, `robot-drivers launch` for the D405 and the EMEET PIXY looped in
+`lk-owner@` on ImportErrors (`SteppedSwitch` from robot_models, `SwitchCommand` from robot_msgs.control). The runner exec'd
+the *driver's* interpreter and prepended only robot_drivers / like_keras / robot_components source trees, so a new
+robot_drivers ran against the driver lock's old robot_msgs / robot_models. Moteus worked only because its pins happened to
+be new enough. The gate never saw it: `check` imported targets in the driver's env alone, which is not what runs.
+
+**Options.** (a) Prepend every first-party source tree too — works only while the launcher env is editable, breaks the
+day it is a pinned install. (b) Each deploy installs robot_drivers at a pinned rev into the driver env, deps resolved
+together — right in principle, but every driver lock then has to move with every robot_drivers release.
+**(c, chosen)** The owner runs on robot_drivers' own interpreter: the runner stack (robot_drivers, like_keras,
+robot_components, robot_msgs, robot_models, robot_diagnostics, robot_state_machine) is the one version robot_drivers'
+tests ran. The driver contributes its code (`src/`, front of `sys.path`) and its venv's site-packages (its vendor SDKs,
+*behind* the stack, `.pth` files read): `launcher.compose()`; `serve --driver-repo`. A driver env on another Python
+minor is refused (its compiled SDKs would not load).
+
+**Gate.** `launcher.probe_runner` imports exactly that composition behind the no-device sandbox: the runner imports, the
+default wrapper for a `part =`, and each target. `robot-drivers deploy` runs it after the sync and puts the previous pin
+back on red (nothing deployed if there was none); `robot-drivers deploy --verify` checks every deployed driver without
+moving pins. Tests: `tests/test_runner_stack.py` (a shadowed old `robot_diagnostics` in the driver env must lose —
+mutation-tested: prepending the driver site turns it red), `tests/test_deploy.py` (red keeps the pin).
+
+**Consequence.** A driver that needs a newer robot_msgs than the runner stack has is red until robot_drivers moves; a
+driver may no longer rely on an *older* message package than robot_drivers ships. Undo: `git revert` this commit.

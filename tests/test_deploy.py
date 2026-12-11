@@ -80,7 +80,7 @@ def root(tmp_path, monkeypatch):
 
 def test_a_green_origin_main_is_deployed_and_recorded(driver, root):
     dev, green = driver
-    result = deploy.deploy(dev, checker=checker, sync=lambda path: None)
+    result = deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: [])
     assert result.deployed and result.sha == green, result
     pinned = root / "drivers" / "driver_pinned"
     assert git(pinned, "rev-parse", "HEAD") == green
@@ -91,10 +91,10 @@ def test_a_green_origin_main_is_deployed_and_recorded(driver, root):
 
 def test_a_red_origin_main_keeps_the_previous_pin(driver, root):
     dev, green = driver
-    deploy.deploy(dev, checker=checker, sync=lambda path: None)
+    deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: [])
     red = commit(dev, "missing", "red: the owner does not resolve")
     git(dev, "push", "-q", "origin", "main")
-    result = deploy.deploy(dev, checker=checker, sync=lambda path: None)
+    result = deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: [])
     assert not result.deployed and result.sha == red
     assert any("does not resolve" in problem for problem in result.problems), result.problems
     assert git(root / "drivers" / "driver_pinned", "rev-parse", "HEAD") == green
@@ -106,7 +106,7 @@ def test_the_dev_checkouts_branch_and_working_tree_do_not_matter(driver, root):
     dev, green = driver
     git(dev, "checkout", "-q", "-b", "codex/something-else")
     (dev / "robot-driver.toml").write_text(TOML.format(target="broken_in_the_working_tree"))
-    result = deploy.deploy(dev, checker=checker, sync=lambda path: None)
+    result = deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: [])
     assert result.deployed and result.sha == green
     owner = launcher.declarations()[0].matches[0].owner
     assert owner == "driver_pinned:deployment", "read from the pinned commit, not the dev working tree"
@@ -116,14 +116,14 @@ def test_rollback_is_deploy_with_an_older_sha(driver, root):
     dev, green = driver
     newer = commit(dev, "deployment", "green again")
     git(dev, "push", "-q", "origin", "main")
-    assert deploy.deploy(dev, checker=checker, sync=lambda path: None).sha == newer
-    back = deploy.deploy(dev, sha=green, checker=checker, sync=lambda path: None)
+    assert deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: []).sha == newer
+    back = deploy.deploy(dev, sha=green, checker=checker, sync=lambda path: None, verify=lambda path: [])
     assert back.deployed and git(root / "drivers" / "driver_pinned", "rev-parse", "HEAD") == green
 
 
 def test_status_says_when_origin_main_is_ahead(driver, root):
     dev, green = driver
-    deploy.deploy(dev, checker=checker, sync=lambda path: None)
+    deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: [])
     assert deploy.status()["driver_pinned"]["update_available"] is False
     commit(dev, "deployment", "newer")
     git(dev, "push", "-q", "origin", "main")
@@ -135,3 +135,24 @@ def test_status_says_when_origin_main_is_ahead(driver, root):
 def test_with_nothing_deployed_the_launcher_refuses_rather_than_read_dev_checkouts(root):
     with pytest.raises(launcher.Refused, match="robot-drivers deploy"):
         launcher.declarations()
+
+
+def test_a_runner_red_deployment_puts_the_previous_pin_back(driver, root):
+    """The second gate (PEP 0006 "one runner stack"): the synced deployment must import in the runner stack."""
+    dev, green = driver
+    deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: [])
+    newer = commit(dev, "deployment", "repo-green but pins an old robot_models")
+    git(dev, "push", "-q", "origin", "main")
+    result = deploy.deploy(dev, checker=checker, sync=lambda path: None,
+                           verify=lambda path: ["ImportError: cannot import name 'SteppedSwitch'"])
+    assert not result.deployed and result.sha == newer and "SteppedSwitch" in result.problems[0]
+    assert git(root / "drivers" / "driver_pinned", "rev-parse", "HEAD") == green
+    assert json.loads((root / "deployed.json").read_text())["driver_pinned"]["sha"] == green
+
+
+def test_a_runner_red_first_deployment_leaves_nothing_deployed(driver, root):
+    dev, _ = driver
+    result = deploy.deploy(dev, checker=checker, sync=lambda path: None, verify=lambda path: ["red"])
+    assert not result.deployed
+    assert not (root / "drivers" / "driver_pinned").exists()
+    assert "driver_pinned" not in deploy.records()
