@@ -82,7 +82,8 @@ ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / "docs" / "registry" / "ledger.json"
 DECLARATION = "robot-driver.toml"
 SCHEMAS = ("robot-driver/1", "robot-driver/2")
-DRIVER_FIELDS = ("name", "part_types", "rulers", "backend", "rungs", "match", "utility")
+DRIVER_FIELDS = ("name", "part_types", "rulers", "backend", "rungs", "match", "utility", "vendor_only")
+VENDOR_ONLY_FIELDS = ("script", "extra", "args", "env", "shares_device", "timeout_s")
 PROBE = Path(__file__).with_name("discovery_probe.py")
 NO_DEVICE = ["/usr/bin/python3", "-I", "/home/bam/arm_motion_bench/scripts/no_device_run.py", "--"]
 
@@ -113,6 +114,7 @@ class Declaration:
     matches: tuple[Match, ...] = ()
     schema: str = "robot-driver/1"
     utilities: tuple[devices.Utility, ...] = ()  # reserved, optional [[driver.utility]] (shape-checked only)
+    vendor_only: dict | None = None  # optional [driver.vendor_only]: how D0 runs its examples/00_vendor_only.py (vendor_only.py)
 
 
 @dataclass
@@ -153,7 +155,8 @@ def load(repo: Path) -> list[Declaration]:
         found.append(Declaration(repo=Path(repo), name=entry["name"], part_types=tuple(entry["part_types"]),
                                  rulers=entry["rulers"], backend=entry.get("backend", "twin"),
                                  rungs=dict(entry.get("rungs", {})), matches=matches, schema=schema,
-                                 utilities=_utilities(entry)))
+                                 utilities=_utilities(entry),
+                                 vendor_only=dict(entry["vendor_only"]) if isinstance(entry.get("vendor_only"), dict) else None))
     return found
 
 
@@ -246,7 +249,8 @@ def cells_of(cases: list[tuple[str, str, str]], declaration: Declaration, *, har
     return cells
 
 
-def run(declaration: Declaration, *, hardware_off: str | None = None, roots: list[Path] | None = None) -> dict:
+def run(declaration: Declaration, *, hardware_off: str | None = None, roots: list[Path] | None = None,
+        hardware: bool | None = None) -> dict:
     """Run one declaration's rulers; its ledger row."""
     with tempfile.TemporaryDirectory() as scratch:
         junit = Path(scratch) / "junit.xml"
@@ -260,6 +264,14 @@ def run(declaration: Declaration, *, hardware_off: str | None = None, roots: lis
             cell.status, cell.reasons = "fail", [f"no test ran (exit {result.returncode}): "
                                                  f"{(result.stdout + result.stderr).strip()[-400:]}"]
     cells["D-plug"] = plug_cell(declaration, roots=roots)  # WHY not from pytest: the replay is the gate's own, hardware-free
+    # WHY D0 is the gate's own too: the rulers run inside the no-device sandbox, so the pytest D0 can only skip there;
+    # the gate runs the vendor script outside it, and only when asked (robot_drivers.vendor_only).
+    if not hardware_off:
+        from robot_drivers import vendor_only  # noqa: PLC0415  WHY lazy: vendor_only imports Cell and Declaration from here
+
+        d0 = vendor_only.cell(declaration, enabled=hardware)
+        if d0.status != "not declared" or cells["D0"].status == "not declared":
+            cells["D0"] = d0
     return {"name": declaration.name, "repo": str(declaration.repo), "commit": _commit(declaration.repo),
             "part_types": list(declaration.part_types), "backend": declaration.backend, "rulers": declaration.rulers,
             "ran_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
@@ -288,10 +300,17 @@ def _commit(repo: Path) -> str:
     return result.stdout.strip() + ("+dirty" if dirty else "")
 
 
-def collect(roots: list[Path], *, hardware_off: str | None = None, ledger: Path = LEDGER) -> dict:
-    rows = [run(declaration, hardware_off=hardware_off, roots=roots) for declaration in discover(roots)]
+def _hardware_env() -> bool:
+    from robot_drivers.vendor_only import enabled_by_env  # noqa: PLC0415
+
+    return enabled_by_env()
+
+
+def collect(roots: list[Path], *, hardware_off: str | None = None, ledger: Path = LEDGER, hardware: bool | None = None) -> dict:
+    rows = [run(declaration, hardware_off=hardware_off, roots=roots, hardware=hardware) for declaration in discover(roots)]
     data = {"schema": "robot-drivers-ledger/1", "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            "hardware": f"off ({hardware_off})" if hardware_off else "on", "rungs": list(RUNGS),
+            "hardware": f"off ({hardware_off})" if hardware_off else "on" if hardware or (hardware is None and _hardware_env())
+            else "not asked (D0 skipped: --hardware)", "rungs": list(RUNGS),
             "rung_titles": RUNG_TITLES, "drivers": rows}
     ledger.parent.mkdir(parents=True, exist_ok=True)
     ledger.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -346,6 +365,15 @@ def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
         unknown = sorted(set(entry) - set(DRIVER_FIELDS))
         if unknown:
             problems.append(f"{where}: unknown field(s) {unknown} (known: {list(DRIVER_FIELDS)})")
+        vendor = entry.get("vendor_only")
+        if vendor is not None and not isinstance(vendor, dict):
+            problems.append(f"{where}: vendor_only must be a table ([driver.vendor_only])")
+        elif vendor is not None:
+            if strange := sorted(set(vendor) - set(VENDOR_ONLY_FIELDS)):
+                problems.append(f"{where}: [driver.vendor_only] unknown field(s) {strange} (known: {list(VENDOR_ONLY_FIELDS)})")
+            if not (Path(repo) / vendor.get("script", "examples/00_vendor_only.py")).is_file():
+                problems.append(f"{where}: [driver.vendor_only] script {vendor.get('script', 'examples/00_vendor_only.py')} "
+                                "does not exist")
         missing = [name for name in ("name", "part_types", "rulers") if name not in entry]
         if missing:
             problems.append(f"{where}: missing {missing}")
@@ -382,7 +410,8 @@ def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
         declaration = Declaration(repo=Path(repo), name=entry["name"], part_types=tuple(entry["part_types"]),
                                   rulers=entry["rulers"], backend=entry.get("backend", "twin"),
                                   rungs=dict(entry.get("rungs", {})), matches=tuple(matches), schema=str(schema),
-                                  utilities=_utilities(entry))
+                                  utilities=_utilities(entry),
+                                  vendor_only=dict(vendor) if isinstance(vendor, dict) else None)
         problems += [f"{where}: {problem}" for problem in lint(declaration)]
         declarations.append(declaration)
     return declarations, problems
@@ -759,6 +788,9 @@ def main(argv: list[str] | None = None) -> int:
     status.add_argument("--roots", nargs="*", type=Path, default=[Path.home()], help=roots_help)
     status.add_argument("--hardware-off", metavar="UNTIL", default=None,
                         help="the rig is off: a skipped hardware rung reads 'hardware off (UNTIL)'")
+    status.add_argument("--hardware", action="store_true",
+                        help="D0: run each driver's examples/00_vendor_only.py on its claimed devices plugged in now "
+                             "(same as ROBOT_DRIVERS_HARDWARE=1; never a device another process holds)")
     status.add_argument("--json", action="store_true", help="print the ledger as JSON")
     status.add_argument("--ledger", type=Path, default=LEDGER)
     gate = sub.add_parser("check", help="THE GATE: validate driver repos' robot-driver.toml (exit 1 on red)")
@@ -849,7 +881,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(rows, indent=2) if args.json else match_text(rows))
         return 0
     if args.run:
-        data = collect(args.roots, hardware_off=args.hardware_off, ledger=args.ledger)
+        data = collect(args.roots, hardware_off=args.hardware_off, ledger=args.ledger, hardware=args.hardware or None)
     elif args.ledger.is_file():
         data = json.loads(args.ledger.read_text(encoding="utf-8"))
     else:
