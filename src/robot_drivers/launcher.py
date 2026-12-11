@@ -52,6 +52,7 @@ ALIAS_DIR = "/dev/lk"  # SYSTEMD_ALIAS of a claimed device: its device unit is d
 ROOTS_ENV = "ROBOT_DRIVERS_ROOTS"  # where */robot-driver.toml are read (os.pathsep list; default ~)
 SYSFS_ENV = "ROBOT_DRIVERS_SYSFS_ROOT"  # a recorded sysfs tree instead of / (tests, the plug-in replay)
 READY_TIMEOUT_S = 30.0
+UNIT_ENV = "ROBOT_DRIVERS_OWNER_UNIT"  # set by lk-owner@.service to its own name: "started by" in owners and REFUSED
 
 
 class Refused(RuntimeError):
@@ -182,7 +183,8 @@ def claims_for(device, declarations) -> list[Claim]:
         match = best.match
         kind = "owner" if match.owner else "part"
         found.append(Claim(declaration.name, match.owner or match.part or "", best.strength == devices.STRONG, kind,
-                           str(declaration.repo), devices.part_type_of(match, declaration.part_types)))
+                           str(declaration.repo),
+                           devices.part_type_of(match, declaration.part_types) if kind == "part" else None))
     return found
 
 
@@ -540,7 +542,9 @@ def serve(name: str, device_key: str, target: str, kind: str, *, part_type: str 
         print(f"ready {attach}", flush=True)
         _sd_notify(f"READY=1\nSTATUS=serving {name} at {attach}\nMAINPID={os.getpid()}")
 
-    started_by = f"lk-owner@ unit ({target})" if os.environ.get("INVOCATION_ID") else f"robot-drivers owner ({target})"
+    # WHY the unit's own variable, not INVOCATION_ID: any process started from a desktop or agent session inherits one
+    unit = os.environ.get(UNIT_ENV)
+    started_by = f"{unit} ({target})" if unit else f"robot-drivers owner pid {os.getpid()} ({target})"
     try:
         return names.own(name, build, replace=replace, queue=queue, ready=ready, by=started_by)
     except names.NameTaken as taken:
@@ -599,6 +603,7 @@ StartLimitBurst=5
 [Service]
 Type=notify
 NotifyAccess=main
+Environment={UNIT_ENV}=%n
 ExecStart={python} -m robot_drivers.launcher owner %I
 Restart=on-failure
 RestartSec=2
