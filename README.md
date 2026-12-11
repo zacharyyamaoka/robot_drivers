@@ -10,7 +10,7 @@ below verbatim (pymdownx.snippets), so they are written once. Headings are the p
 
 The OUTSIDE of every robot part: one protocol per part type (servo, camera, gripper, conveyor, encoder, compute, can bus), the stock generic driver behind each, and the shared driver acceptance ladder (D0 vendor-only to D4 RobotDx). Anything that implements a protocol is tested by the same rulers. The physics models and the inner contracts they answer stay in robot_models.
 
-📖 **[Docs](https://robot-drivers.zacharyyamaoka.com/)** · [Gallery](https://robot-drivers.zacharyyamaoka.com/gallery/) · [Contract](https://robot-drivers.zacharyyamaoka.com/explanation/contract/) · [Decisions](https://robot-drivers.zacharyyamaoka.com/peps/)
+📖 **[Docs](https://zacharyyamaoka.github.io/robot_drivers/)** · [Gallery](https://zacharyyamaoka.github.io/robot_drivers/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_drivers/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_drivers/peps/)
 <!-- --8<-- [end:overview] -->
 
 ## Install
@@ -74,16 +74,16 @@ class TestMoteusRulers(DriverRulers):
 <!-- --8<-- [start:docs-map] -->
 | | |
 |---|---|
-| [Tutorial](https://robot-drivers.zacharyyamaoka.com/tutorial/) | learn it by doing, simple → complex (the gallery, in order) |
-| [How-to](https://robot-drivers.zacharyyamaoka.com/how-to/) | recipes for one goal each |
-| [Reference](https://robot-drivers.zacharyyamaoka.com/reference/) | the API, generated from the code |
-| [Explanation](https://robot-drivers.zacharyyamaoka.com/explanation/) | why: the [contract](https://robot-drivers.zacharyyamaoka.com/explanation/contract/), the [decisions](https://robot-drivers.zacharyyamaoka.com/peps/) |
+| [Tutorial](https://zacharyyamaoka.github.io/robot_drivers/tutorial/) | learn it by doing, simple → complex (the gallery, in order) |
+| [How-to](https://zacharyyamaoka.github.io/robot_drivers/how-to/) | recipes for one goal each |
+| [Reference](https://zacharyyamaoka.github.io/robot_drivers/reference/) | the API, generated from the code |
+| [Explanation](https://zacharyyamaoka.github.io/robot_drivers/explanation/) | why: the [contract](https://zacharyyamaoka.github.io/robot_drivers/explanation/contract/), the [decisions](https://zacharyyamaoka.github.io/robot_drivers/peps/) |
 <!-- --8<-- [end:docs-map] -->
 
 ## Decisions
 
 One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all of them on the
-[docs site](https://robot-drivers.zacharyyamaoka.com/peps/)).
+[docs site](https://zacharyyamaoka.github.io/robot_drivers/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
 - [0004 · Every FOC driver is one type: the SERVO outside and the joint-model slot inside; GenericFOCDriver and MoteusServoPart are two implementations](docs/peps/0004-every-foc-driver-is-one-type-the-servo.md) — accepted, 2026-12-11

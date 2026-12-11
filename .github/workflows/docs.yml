@@ -1,6 +1,7 @@
-# Tests, the package-graph check and a strict docs build. No deploy from here: robot_drivers is private, so its site is
-# a Cloudflare Worker behind Access (tools/deploy_docs.py, vault memory feedback_private_pages_on_cloudflare), never
-# GitHub Pages. (The repo went public 2026-12-11; moving the site to github.io is still open.)
+# Tests, the package-graph check, then the docs site to https://zacharyyamaoka.github.io/robot_drivers/ (GitHub Pages).
+# WHY Pages, not Cloudflare Access (2026-12-11): the repo went public, and a public repo's docs go on github.io
+# (vault memory feedback_private_pages_on_cloudflare). The Cloudflare Worker is left in place, no longer deployed.
+# A red test does not stop the deploy (`|| echo`); a broken strict docs build does.
 name: docs
 on:
   push:
@@ -8,6 +9,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
 env:
   # WHY git URLs (robot_components' docs.yml pattern): pyproject's [tool.uv.sources] are this machine's checkouts
   # (/home/bam/...); CI has none. uv pip resolves the direct URLs beside `.` in one go.
@@ -37,3 +43,16 @@ jobs:
         run: .ci-venv/bin/python -m pytest -q tests || echo "pytest exited $?"
       - name: Docs
         run: .ci-venv/bin/mkdocs build --strict
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
