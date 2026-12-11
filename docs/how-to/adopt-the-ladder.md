@@ -40,5 +40,7 @@
     ```
 
 What runs: D2 (conformance on the twin, the replay, a doctored recording and a deaf twin held red), the twin on the
-standard model, D1 once `messages` is declared, D3 (the twin inside its component). D0 and D4 need the device and
-skip, saying so.
+standard model, D1 once `messages` is declared, D3 (the twin inside its component), D4 (RobotDx's component subscriber,
+io-diagnostics `plugins/component_subscriber.py`, reads that component through its exposed like_keras ports and every field
+of the type's page must fill; it skips where io-diagnostics is not on the machine, `ROBOTDX_ROOT`). D0 needs the device and
+skips, saying so.

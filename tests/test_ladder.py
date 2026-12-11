@@ -35,7 +35,7 @@ CODEC = MessageCodec(SAMPLES, as_vendor, from_vendor)
 
 def test_the_levels_are_d0_to_d4_in_order():
     assert [level.key for level in LEVELS] == ["D0", "D1", "D2", "D3", "D4"]
-    assert [level.key for level in LEVELS if not level.off_device] == ["D0", "D4"]
+    assert [level.key for level in LEVELS if not level.off_device] == ["D0"]  # D4 runs RobotDx's subscriber off the device (2026-12-11)
 
 
 def test_a_servo_converts_its_state_command_and_settings():

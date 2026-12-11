@@ -14,7 +14,7 @@
 | D2 | firmware twin: a recorded real session replays with every accept / reject / clamp identical (physics not compared) | the device's recorded replies | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
 | D2-twin | the twin runs on the STANDARD robot_models model of its part type, through the inner contract | robot_models' inner contract + conformance | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
 | D3 | a like_keras component: the driver inside robot_components' component of its type | the component's own ports | `test_d3_like_keras_component` (`robot_drivers.component`) |
-| D4 | RobotDx: plug it in and every tab fills (State, Config, Log, Utilities, Command), device comms via like_keras | io-diagnostics' host | skipped: needs io-diagnostics' host |
+| D4 | RobotDx: plug it in and every tab fills (State, Config, Log, Utilities, Command), device comms via like_keras | io-diagnostics' component subscriber | `test_d4_robotdx` (skipped only where io-diagnostics is not on the machine) |
 
 WHY one module (Zach, 2026-12-10): "we just make different protocols for the drivers and the acceptance tests for each
 of them ... anything that implements the protocol we can test it via the same thing!" The levels were a table copied
@@ -60,8 +60,11 @@ LEVELS: tuple[Level, ...] = (
           "test_inner_model_conformance", off_device=True),
     Level("D3", "like_keras component", "the driver inside its type's robot_components component, on the standard "
           "robot ports", "the component's ports", "test_d3_like_keras_component", off_device=True),
+    # WHY off_device now (2026-12-11): RobotDx reaches a part only through its like_keras component (Zach: "from now on robotdx
+    # should only communicate to component via like keras component"), so D4 runs RobotDx's own subscriber on the twin's component.
     Level("D4", "RobotDx", "plug it in and every tab fills (State, Config, Log, Utilities, Command); device comms go "
-          "through like_keras", "io-diagnostics' host", "io-diagnostics' plugin tests", off_device=False),
+          "through like_keras", "io-diagnostics' component subscriber over the component's exposed ports",
+          "test_d4_robotdx", off_device=True),
 )
 LEVEL = {level.key: level for level in LEVELS}
 

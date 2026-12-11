@@ -22,7 +22,8 @@ pytest then collects, for that driver:
 - the D-ladder (``robot_drivers.ladder``): ``test_the_twin_runs_on_the_standard_model`` (every driver has a twin backend
   on its part type's standard robot_models model: no ``inner`` for a servo or a camera is a FAIL), ``test_d1_*`` (the
   message round trip, when the spec declares ``messages``), ``test_d3_like_keras_component`` (the twin inside its
-  type's like_keras component, ``robot_drivers.component``), and D0 / D4 skipped with the reason (device / host only).
+  type's like_keras component, ``robot_drivers.component``), ``test_d4_robotdx`` (RobotDx's component subscriber reads that
+  component through its exposed like_keras ports and every field of the type's page fills), and D0 skipped (device only).
 
 WHY a base class and not an auto-loaded plugin: nothing runs in a package that did not ask for it, and the driver's
 own file names its spec in one line. The oracle for the replay is the device's recorded replies, never the twin's code.
@@ -30,6 +31,10 @@ own file names its spec in one line. The oracle for the replay is the device's r
 
 from __future__ import annotations
 
+import importlib.util
+import os
+from pathlib import Path
+from types import ModuleType
 from typing import ClassVar
 
 import pytest
@@ -37,6 +42,23 @@ import pytest
 from robot_drivers.conformance import NotApplicable, checks, run_case
 from robot_drivers.driver_spec import INNER_SEAMS, DriverSpec
 from robot_drivers.ladder import LEVEL, lossy, missing_messages, model_is_standard, round_trip_mismatches
+
+# RobotDx (io-diagnostics) on this machine: D4 runs its component subscriber, the one way RobotDx reaches a part.
+ROBOTDX_ROOT = Path(os.environ.get("ROBOTDX_ROOT", "/home/bam/io-diagnostics"))
+
+
+def robotdx_subscriber() -> ModuleType:
+    """io-diagnostics' plugins/component_subscriber.py, loaded by path (it is a script RobotDx runs, not a package to depend on);
+    a skip naming ROBOTDX_ROOT where RobotDx is not on this machine (CI)."""
+
+    script = ROBOTDX_ROOT / "plugins" / "component_subscriber.py"
+    if not script.is_file():
+        pytest.skip(f"D4 runs RobotDx's component subscriber: {script} is not on this machine (set ROBOTDX_ROOT)")
+    spec = importlib.util.spec_from_file_location("robotdx_component_subscriber", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 # The checks that act on a part: a twin that ignores its commands must fail at least one of them.
 ACTING_CHECKS = frozenset({"command", "configure", "configure_refuses", "reset", "identify"})
@@ -137,7 +159,30 @@ class DriverRulers:
         check_component(self.spec.twin(), self.spec.contract)
 
     def test_d4_robotdx(self):
-        pytest.skip(f"D4 ({LEVEL['D4'].what}) runs in io-diagnostics' host: {LEVEL['D4'].ruler}")
+        # WHY RobotDx's own subscriber and no copy of it here (Zach, 2026-12-11: "from now on robotdx should only communicate to
+        # component via like keras component"): D4 is judged by the code RobotDx runs, reading the twin's component through its
+        # exposed like_keras ports only, and every field the type's page names must fill.
+        pytest.importorskip("robot_components", reason="D4 reads the driver through its like_keras component (robot_drivers[component])")
+        subscriber = robotdx_subscriber()
+        from robot_drivers.component import COMPONENT_CLASS, component  # noqa: PLC0415
+
+        contract = self.spec.contract
+        assert contract.key in COMPONENT_CLASS, (
+            f"{self.spec.name}: robot_components has no component for {contract.key!r}, so RobotDx has no way to it "
+            "(it talks to a part only through its like_keras component): add one, then name it in robot_drivers.component")
+        got, missing, address = subscriber.read_component(component(self.spec.twin(), contract), name="d4")
+        assert not missing, f"{self.spec.name}: ports RobotDx subscribed to sent nothing: {missing}"
+        lines = subscriber.records_for("part", self.spec.name, contract.key, got, missing, source="d4", period_s=1.0, address=address)
+        statuses = [line for line in lines if line["record"] == "status"]
+        assert [line["level"] for line in statuses] == ["ok"], f"{self.spec.name}: the component's diagnostics: {statuses}"
+        readings = [line for line in lines if line["record"] == "reading"]
+        assert len(readings) == 1 and readings[0]["page"] == contract.key, lines
+        page = subscriber.page_json(contract)
+        assert page is not None, f"{contract.key} has no page: RobotDx has nothing to fill"
+        empty = subscriber.empty_fields(page, readings[0], subscriber.optional_fields(contract))
+        assert not empty, f"{self.spec.name}: RobotDx's {contract.key} page leaves these empty: {empty}"
+        # the fill check can say no: the same reading with its state gone fails it
+        assert subscriber.empty_fields(page, {**readings[0], "value": {}}), "an empty state filled the page: D4 cannot say no"
 
     def _codec(self):
         if getattr(self.spec, "messages", None) is None:

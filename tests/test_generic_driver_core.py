@@ -14,6 +14,7 @@ import pytest
 from robot_msgs.control import ServoCommand
 
 from robot_drivers.driver_rulers import DriverRulers
+from test_stock_driver_ladder import CameraD4Gap
 from robot_drivers.generic import (
     FirmwareSettings,
     FirmwareState,
@@ -31,7 +32,7 @@ class TestGenericServoRulers(DriverRulers):
     spec = SERVO_SPEC
 
 
-class TestGenericCameraRulers(DriverRulers):
+class TestGenericCameraRulers(CameraD4Gap, DriverRulers):
     spec = CAMERA_SPEC
 
 

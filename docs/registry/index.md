@@ -27,4 +27,4 @@ Regenerate: `robot-drivers status --run` (the [CLI](../how-to/registry-cli.md));
 | D2 | the firmware twin replays recorded real sessions identically | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
 | D2-inner | the twin runs on the standard robot_models model of its type | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
 | D3 | the driver inside its like_keras component | `test_d3_like_keras_component` |
-| D4 | RobotDx: every tab fills | io-diagnostics' host (needs the rig) |
+| D4 | RobotDx: every tab fills | io-diagnostics' component subscriber over the twin's like_keras ports (`test_d4_robotdx`) |
