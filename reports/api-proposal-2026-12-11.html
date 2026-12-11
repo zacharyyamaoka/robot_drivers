@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>robot_drivers API proposal</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--muted:#6b6b70;--card:#fff;--line:#e4e2dc;--accent:#2f6fde;--good:#1f8a4c;--bad:#b3392f;--code:#0f1115}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--fg:#e8e8ea;--muted:#9a9aa2;--card:#202226;--line:#33353b;--accent:#6ea0ff;--good:#4cc07a;--bad:#ff7a6e;--code:#0f1115}}
+:root[data-theme="dark"]{--bg:#17181b;--fg:#e8e8ea;--muted:#9a9aa2;--card:#202226;--line:#33353b;--accent:#6ea0ff;--good:#4cc07a;--bad:#ff7a6e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 80px}
+h1{font-size:28px;margin:0 0 4px}h2{margin:44px 0 10px;font-size:21px}h3{margin:22px 0 8px;font-size:17px}
+.sub{color:var(--muted);margin:0 0 20px}
+.verdict{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);padding:14px 18px;border-radius:8px}
+pre{margin:8px 0;border-radius:8px;overflow:auto}pre code.hljs{padding:14px 16px;font-size:13.5px;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+p code,li code,td code{background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 5px;border-radius:4px}
+.out{background:#0b0c0e;color:#cfd3da;border-left:3px solid var(--good);padding:10px 14px;border-radius:0 8px 8px 0;font:13px/1.5 ui-monospace,monospace;white-space:pre;overflow:auto}
+.out.bad{border-left-color:var(--bad)}
+.lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:14px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}
+.three div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.three b{display:block;font-size:15px;margin-bottom:4px}.three .n{color:var(--accent);font-weight:700}
+.three code{font-size:12.5px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 18px 12px;margin:14px 0}
+.opt.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--accent);color:#fff;margin-left:6px;vertical-align:2px}
+.same{color:var(--good)}.diff{color:var(--bad)}
+.readme{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 22px 16px}
+@media (max-width:720px){.three,.cols{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<h1>robot_drivers — API &amp; intro proposal</h1>
+<p class="sub">2026-12-11 · proposal only, nothing in the repo changed · every snippet below was run against robot_drivers <code>main @ 0798b12</code> through a 30-line shim</p>
+
+<div class="verdict"><b>Recommendation: Proposal B — the protocol <i>is</i> the contract.</b> Rename to <code>ServoDriver</code> / <code>GenericServoDriver</code>, drop <code>Contract</code> + <code>Case</code> from the public surface, test any driver with one call: <code>check(ServoDriver, make)</code>. Old names keep importing with a deprecation warning, so no downstream repo breaks. One prerequisite: 9 of 16 protocols are too loosely typed to carry their contract today (cameras, computer parts) — they get one protocol per kind first.</div>
+
+<h2>1 · The three things (the intro you asked for)</h2>
+<div class="three">
+ <div><span class="n">1</span> <b>The protocol</b>What every driver of a type looks like from outside. <code>ServoDriver</code>: <code>ServoCommand</code> in, <code>ServoState</code> out, <code>ServoSettings</code>, utilities.</div>
+ <div><span class="n">2</span> <b>The generic driver</b>The stock implementation of that protocol. Connects to no hardware; runs on a robot_models physics model; passes every test. <code>GenericServoDriver</code>.</div>
+ <div><span class="n">3</span> <b>The tests</b>One suite per type, run the same way on every driver — generic, moteus twin, moteus real. <code>check(ServoDriver, make)</code>, plus the D0–D4 ladder.</div>
+</div>
+
+<h2>2 · Proposed README top (drop-in)</h2>
+<div class="readme">
+<p><b>Every robot part type gets three things: a protocol, a generic driver, and the tests.</b></p>
+<ol>
+<li><b>Protocol</b> — the outside of a part type: what you send it, what it reports, its settings and utilities. <code>ServoDriver</code>, <code>GripperDriver</code>, <code>RgbdCameraDriver</code>, <code>ConveyorDriver</code>, … One protocol per type; it is the whole contract.</li>
+<li><b>Generic driver</b> — the stock implementation of each protocol. It talks to no hardware (it runs a robot_models physics model) and passes every test. <code>GenericServoDriver</code>, <code>GenericGripperDriver</code>, …</li>
+<li><b>Tests</b> — one suite per protocol. Any driver that claims a protocol is judged by the same suite, then climbs the same D0–D4 ladder (vendor SDK → our driver → firmware twin → like_keras component → RobotDx).</li>
+</ol>
+<h3>Quick start</h3>
+<pre><code class="language-python">from robot_drivers import ServoDriver, GenericServoDriver, check
+
+servo = GenericServoDriver("hinge")
+print(isinstance(servo, ServoDriver))
+print(servo.read().position)
+
+report = check(ServoDriver, lambda: GenericServoDriver("hinge"))
+print(report)</code></pre>
+<div class="out">True
+[0.]
+ServoDriver: 15 pass, 0 fail</div>
+<p>A driver that ignores its commands fails the same suite:</p>
+<pre><code class="language-python">class LazyServo(GenericServoDriver):
+    def command(self, command):
+        pass  # ignores every command
+
+report = check(ServoDriver, lambda: LazyServo("hinge"))
+print(report)
+for name, why in report.failed:
+    print(" -", name)</code></pre>
+<div class="out bad">ServoDriver: 14 pass, 1 fail
+ - command</div>
+<p>A driver package adopts the whole ladder in one test file:</p>
+<pre><code class="language-python">from robot_drivers import ServoDriver
+from robot_drivers.testing import DriverTests
+from driver_moteus import MoteusServoDriver, MoteusServoTwin
+
+class TestMoteus(DriverTests):
+    protocol = ServoDriver
+    twin = lambda: MoteusServoTwin("hinge")
+    replay_bundle = "docs/evidence"</code></pre>
+<p class="sub" style="margin-top:4px">(This last one is the shape, not run: it flattens today's <code>DriverSpec</code> into the test class.)</p>
+</div>
+
+<h3>Today, for comparison</h3>
+<pre><code class="language-python">from robot_drivers import SERVO, IdealServo
+from robot_drivers.conformance import Case, run_case
+from robot_drivers.ladder import LEVELS
+
+case = Case("ideal servo", SERVO, make=lambda: IdealServo("hinge"))
+results = [outcome.result for outcome in run_case(case)]
+print(results.count("pass"), "checks pass,", results.count("fail"), "fail")</code></pre>
+<div class="out">15 checks pass, 0 fail</div>
+<p>Three imports, four concepts (<code>SERVO</code>, <code>Case</code>, <code>run_case</code>, outcome strings) before anything happens, and the protocol <code>Servo</code> never appears.</p>
+
+<h2>3 · Names: today → proposed</h2>
+<table>
+<tr><th>Thing</th><th>Today</th><th>Proposed</th><th>Why</th></tr>
+<tr><td>Protocol</td><td><code>Servo</code>, <code>Gripper</code>, <code>Camera[Image]</code>, <code>CpuPart</code></td><td><code>ServoDriver</code>, <code>GripperDriver</code>, <code>RgbCameraDriver</code>, <code>CpuDriver</code></td><td>Reads as "a thing that drives a servo" — what the moteus class, the twin and the generic class all are. One suffix everywhere.</td></tr>
+<tr><td>Contract data</td><td><code>SERVO</code>, <code>CAMERA_RGBD</code> (public <code>Contract</code> objects)</td><td>gone from the public surface; <code>ServoDriver.__contract__</code> internally</td><td>Your point: the protocol is the contract. See §4.</td></tr>
+<tr><td>Stock driver</td><td><code>IdealServo</code> (subclass of <code>GenericFOCDriver</code>), <code>IdealCamera</code>, <code>IdealGripper</code>, …</td><td><code>GenericServoDriver</code>, <code>GenericRgbdCameraDriver</code>, <code>GenericGripperDriver</code>, …</td><td>"Ideal" names the physics model, not the driver. The physics is a <code>model=</code> argument (default: the ideal M0 rung).</td></tr>
+<tr><td>Test entry</td><td><code>Case(...)</code> + <code>run_case(case)</code> → list of outcomes</td><td><code>check(ServoDriver, make)</code> → <code>Report</code> (<code>.passed</code>, <code>.failed</code>, prints a one-line summary)</td><td>One call; the protocol says which suite.</td></tr>
+<tr><td>Driver package rulers</td><td><code>DriverSpec</code> + <code>DriverRulers</code> (two objects)</td><td><code>robot_drivers.testing.DriverTests</code> (one class, fields on it)</td><td>One file, one class; same five rulers underneath.</td></tr>
+<tr><td>FOC sub-type</td><td><code>FocDriver</code>, <code>GenericFOCDriver</code></td><td><code>FocDriver</code> stays (a <code>ServoDriver</code> with a model slot inside); <code>GenericServoDriver</code> <i>is</i> the generic FOC driver</td><td>See the one open call in §6.</td></tr>
+</table>
+
+<h2>4 · "Isn't the protocol literally the contract?" — yes, measured</h2>
+<p><code>Contract</code> holds: protocol, settings type, <code>read()</code> type, <code>command()</code> type, utility names, kind, viewer page. The first four are already in the protocol's type hints. I derived them from each protocol and compared to the hand-written <code>Contract</code>:</p>
+<table>
+<tr><th>Contract</th><th>Protocol</th><th>Derived from type hints</th></tr>
+<tr><td>servo, gripper, conveyor, encoder, compute, can_bus, switch/light</td><td><code>Servo</code>, <code>Gripper</code>, …</td><td class="same">identical (7 / 16)</td></tr>
+<tr><td>camera/rgb, camera/rgbd, camera/hyperspectral</td><td>one <code>Camera[Frame]</code> for all three</td><td class="diff">read type is a TypeVar — the kind lives only in the Contract</td></tr>
+<tr><td>cpu, memory, gpu, fan, disk, network_interface</td><td><code>CpuPart</code>, …</td><td class="diff">settings typed <code>Any</code> — the real type lives only in the Contract</td></tr>
+</table>
+<p>So <code>Contract</code> exists today mostly to patch protocols that under-declare. Give each camera kind its own protocol (<code>RgbdCameraDriver</code> with <code>read() -&gt; RgbdFrame</code>) and type the computer parts' <code>settings()</code>, and all 16 derive. What's left with no home in a type hint — the utility list and the viewer page — attaches to the protocol as one class-level dunder, which <code>runtime_checkable</code> ignores, so implementations never have to carry it:</p>
+<pre><code class="language-python">@driver_type("servo", utilities=(CHECK_COMMS, RESET, IDENTIFY), page=SERVO_PAGE)
+@runtime_checkable
+class ServoDriver(Part, Protocol):
+    def read(self) -&gt; ServoState: ...
+    def command(self, command: ServoCommand) -&gt; None: ...
+    def settings(self) -&gt; ServoSettings: ...
+    def configure(self, changes: ServoSettings) -&gt; ServoSettings: ...</code></pre>
+<p><code>driver_type</code> builds the existing robot_models <code>Contract</code> from the hints and stores it as <code>ServoDriver.__contract__</code>; the conformance suite, like_keras components and RobotDx keep reading a <code>Contract</code> exactly as now. Nothing in robot_models changes.</p>
+
+<h2>5 · The proposals</h2>
+<div class="opt">
+<h3>A · Rename and re-document only</h3>
+<p><code>Servo</code>→<code>ServoDriver</code>, <code>Ideal*</code>→<code>Generic*Driver</code>, new intro, keep <code>SERVO</code> / <code>Case</code> / <code>run_case</code>.</p>
+<p><b>+</b> an hour, zero risk. <b>−</b> leaves the protocol/contract duplication you flagged; quick start still needs <code>SERVO</code> + <code>Case</code>.</p>
+</div>
+<div class="opt rec">
+<h3>B · The protocol is the contract<span class="tag">recommended</span></h3>
+<p>A, plus: <code>@driver_type</code> derives each <code>Contract</code> from its protocol; one protocol per camera kind; typed computer-part settings; <code>check(protocol, make) → Report</code>; <code>DriverSpec</code>+<code>DriverRulers</code> fold into <code>DriverTests</code>. The upper-case constants and <code>Case</code> stay importable (deprecated) for the ~20 downstream files that use them.</p>
+<p><b>+</b> one name per idea, the quick start shows the contract at a glance, a mismatch between hint and contract becomes impossible. <b>−</b> about a day across robot_drivers; downstream repos migrate at their own pace.</p>
+</div>
+<div class="opt">
+<h3>C · Protocol with methods: <code>ServoDriver.check(make)</code></h3>
+<p>Put <code>check</code>/<code>generic()</code> on the protocol class itself.</p>
+<p><b>+</b> most discoverable. <b>−</b> anything defined on a <code>Protocol</code> becomes a member every driver must implement (<code>isinstance</code> breaks), so it needs a metaclass trick. Rejected: clever, not stock.</p>
+</div>
+
+<h2>6 · Decided for you / open</h2>
+<ul>
+<li><b>Decided:</b> suffix <code>Driver</code> on protocols, <code>Generic…Driver</code> for the stock one — your wording. Undo: it's a proposal; nothing landed.</li>
+<li><b>Decided:</b> keep <code>Contract</code> as the internal data object (robot_models, like_keras components and RobotDx all read it) — only its public role goes.</li>
+<li><b>One naming tension:</b> on 12-11 you renamed <code>GenericServo</code> → <code>GenericFOCDriver</code> ("it is just one possible implementation"). Today you asked for <code>GenericServo</code>. My default: <code>GenericServoDriver</code> is the public stock name; <code>GenericFOCDriver</code> stays as the class it is (a <code>FocDriver</code>), <code>GenericServoDriver</code> = that FOC driver with an ideal model plugged in by default.</li>
+<li><b>Not done:</b> no code or README edits in the repo — you asked for proposals. Seven robot_drivers worktrees are in flight (foc, switch, canbus, contract-catalog, d4, registry, typed-components); a rename is a barrier change, so it should land after those merge or alone.</li>
+</ul>
+</main>
+<script>try{hljs.highlightAll()}catch(e){}</script>
+</body></html>
