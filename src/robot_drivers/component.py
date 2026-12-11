@@ -17,7 +17,7 @@ WHY reuse, never rewrite (Zach, 2026-12-10: "robot_drivers may know about like_k
 robot_components"): the components themselves are robot_components' (ServoComponent, CameraComponent,
 RgbdCameraComponent: standard robot ports, the driver reached only through its protocol, diagnostics inside). A part
 type robot_components has no class for yet (gripper, conveyor, encoder, compute, can_bus, ...) falls back to like_keras'
-generated per-contract wrapper (`like_keras.part.part_component`), which passes the part's own answers on.
+generated per-contract wrapper (`robot_components.hardware.part_component`), which passes the part's own answers on.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from robot_drivers import CONTRACTS
 
 # WHY keys and class names, not the classes: importing this module must not need like_keras until a component is built.
 COMPONENT_CLASS = {"servo": "ServoComponent", "camera/rgb": "CameraComponent", "camera/rgbd": "RgbdCameraComponent"}
-"""The robot_components class each outside's driver goes inside; any other key uses like_keras' generated wrapper."""
+"""The robot_components class each outside's driver goes inside; any other key uses robot_components.hardware's generated wrapper."""
 
 
 def contract_of(driver: Any) -> Contract:
@@ -50,7 +50,8 @@ def component(driver: Any, contract: Contract | None = None, **options: Any) -> 
     contract = contract_of(driver) if contract is None else contract
     name = COMPONENT_CLASS.get(contract.key)
     if name is None:
-        from like_keras.part import part_component  # noqa: PLC0415
+        # WHY robot_components.hardware: like_keras.part moved there (like_keras A75, 7f7c62a).
+        from robot_components.hardware import part_component  # noqa: PLC0415
 
         return part_component(driver, contract, **options)
     import robot_components  # noqa: PLC0415
