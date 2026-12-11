@@ -86,7 +86,8 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 [docs site](https://robot-drivers.zacharyyamaoka.com/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
-- [0001 · robot-drivers follows the package standard (package_template)](docs/peps/0001-adopt-the-package-standard.md) — accepted, 2026-12-10
+- [0002 · robot-drivers follows the package standard (package_template)](docs/peps/0002-adopt-the-package-standard.md) — accepted, 2026-12-10
+- [0001 · robot_drivers owns the OUTSIDE of every part (driver protocols, generic drivers, the D0-D4 rulers); robot_models keeps only the inside](docs/peps/0001-robot-drivers-owns-the-outside.md) — accepted, 2026-12-10
 <!-- /package-graph:decisions -->
 
 ## Built on
