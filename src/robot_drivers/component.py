@@ -15,9 +15,9 @@ robot_components) -> and above it all RobotPart (robotparts: the datasheet). Thi
 
 WHY reuse, never rewrite (Zach, 2026-12-10: "robot_drivers may know about like_keras ... gets the wrapping from
 robot_components"): the components themselves are robot_components' (ServoComponent, CameraComponent,
-RgbdCameraComponent: standard robot ports, the driver reached only through its protocol, diagnostics inside). A part
-type robot_components has no class for yet (gripper, conveyor, encoder, compute, can_bus, ...) falls back to like_keras'
-generated per-contract wrapper (`robot_components.hardware.part_component`), which passes the part's own answers on.
+RgbdCameraComponent, ConveyorComponent, HyperspectralCameraComponent: standard robot ports, the driver reached only
+through its protocol, diagnostics inside). A part type robot_components has no class for yet (gripper, encoder, compute,
+can_bus, ...) falls back to like_keras' generated per-contract wrapper (`robot_components.hardware.part_component`), which passes the part's own answers on.
 """
 
 from __future__ import annotations
@@ -29,7 +29,8 @@ from robot_models.interfaces.core import Contract
 from robot_drivers import CONTRACTS
 
 # WHY keys and class names, not the classes: importing this module must not need like_keras until a component is built.
-COMPONENT_CLASS = {"servo": "ServoComponent", "camera/rgb": "CameraComponent", "camera/rgbd": "RgbdCameraComponent"}
+COMPONENT_CLASS = {"servo": "ServoComponent", "conveyor": "ConveyorComponent", "camera/rgb": "CameraComponent",
+                   "camera/rgbd": "RgbdCameraComponent", "camera/hyperspectral": "HyperspectralCameraComponent"}
 """The robot_components class each outside's driver goes inside; any other key uses robot_components.hardware's generated wrapper."""
 
 
