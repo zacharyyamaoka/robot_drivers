@@ -14,6 +14,11 @@ theme:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       toggle: {icon: material/brightness-4, name: Light mode}
+# WHY: the vendored data-ui bundle's LICENSES.md is a third-party license text, not a page; rendered, its
+# "[name of copyright owner]" placeholders fail --strict as dead cross-references. The JS and CSS still ship.
+exclude_docs: |
+  registry/vendor/**/*.md
+
 nav:
   - Home: index.md
   - Tutorial: tutorial/index.md
