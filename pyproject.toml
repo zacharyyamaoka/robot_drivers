@@ -11,10 +11,15 @@ requires-python = ">=3.12"
 # WHY robot-models-lib (Zach, 2026-12-10, "we use the types from robot models"): the shared contract vocabulary
 # (robot_models.interfaces.core), the inner contracts a firmware twin pushes through (JOINT_MODEL, CAMERA_MODEL) and the
 # M0 models the Ideal parts drive. robot_models never imports robot_drivers (docs/peps/0001); robot-msgs is every message.
+dependencies = ["robot-models-lib>=0.11.0", "robot-msgs>=0.35.0", "numpy>=1.26"]
+
+[project.optional-dependencies]
 # WHY robot-components (Zach, 2026-12-10: "robot_drivers may know about like_keras ... gets the wrapping from
-# robot_components"): robot_drivers.component puts any driver inside its type's like_keras component (D3). Imported only
-# by that module, so `import robot_drivers` never loads like_keras.
-dependencies = ["robot-models-lib>=0.11.0", "robot-msgs>=0.35.0", "numpy>=1.26", "robot-components>=0.1.0"]
+# robot_components"): robot_drivers.component puts any driver inside its type's like_keras component (D3).
+# WHY an extra, not a dependency (2026-12-11, making the stack public): only that module imports it, and it pulls
+# like_keras, robot_state_machine and robot_diagnostics into every driver package (driver_moteus) that needs none of them.
+# `pip install robot-drivers[component]`; without it robot_drivers.component raises an ImportError naming the extra.
+component = ["robot-components>=0.1.0"]
 
 [project.scripts]
 # The driver registry: every declared driver's D-ladder from real runs (robot_drivers.registry).
@@ -22,7 +27,8 @@ robot-drivers = "robot_drivers.registry:main"
 
 [dependency-groups]
 # WHY mujoco + pyyaml: the moved rulers run a firmware twin over a shared MuJoCo world, as robot_models' test extra did.
-dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.11.0", "pyyaml>=6"]
+# WHY robot-components: the D3 rulers and tests/test_component_fallback.py run every driver inside its component.
+dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.11.0", "pyyaml>=6", "robot-components>=0.1.0"]
 # WHY pinned majors: every package's site must look the same; bump them here in the template, then `copier update`.
 docs = [
     "mkdocs>=1.6,<2",          # 2.0 drops plugins; stay on 1.x until Zensical
@@ -44,7 +50,7 @@ packages = ["src/robot_drivers"]
 
 [tool.uv.sources]
 # WHY absolute local paths, as robot_models does: a consumer's lock must not resolve them relative to a worktree.
-# Switch to git revs once robot_drivers has a remote CI can fetch (docs/peps/0001, "Left").
+# CI and consumers ignore them: docs.yml installs with --no-sources and git URLs, driver_moteus overrides each one.
 robot-models-lib = { path = "/home/bam/robot_models", editable = true }
 robot-msgs = { path = "/home/bam/robot_msgs", editable = true }
 robot-components = { path = "/home/bam/robot_components", editable = true }

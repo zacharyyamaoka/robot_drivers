@@ -1382,7 +1382,6 @@ dev = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "pygments", specifier = ">=2.17" },
     { name = "pytest", specifier = ">=8" },
-    { name = "robot-drivers", editable = "/home/bam/robot_drivers" },
     { name = "robot-models-lib", editable = "/home/bam/robot_models" },
 ]
 docs = [
@@ -1395,6 +1394,7 @@ docs = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=0.29" },
     { name = "pillow", specifier = ">=11" },
 ]
+drivers = [{ name = "robot-drivers", editable = "/home/bam/robot_drivers" }]
 
 [[package]]
 name = "robot-diagnostics"
@@ -1443,15 +1443,20 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },
-    { name = "robot-components" },
     { name = "robot-models-lib" },
     { name = "robot-msgs" },
+]
+
+[package.optional-dependencies]
+component = [
+    { name = "robot-components" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
     { name = "pyyaml" },
+    { name = "robot-components" },
     { name = "robot-models-lib", extra = ["mujoco"] },
 ]
 docs = [
@@ -1468,15 +1473,17 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
-    { name = "robot-components", editable = "/home/bam/robot_components" },
+    { name = "robot-components", marker = "extra == 'component'", editable = "/home/bam/robot_components" },
     { name = "robot-models-lib", editable = "/home/bam/robot_models" },
     { name = "robot-msgs", editable = "/home/bam/robot_msgs" },
 ]
+provides-extras = ["component"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "robot-components", editable = "/home/bam/robot_components" },
     { name = "robot-models-lib", extras = ["mujoco"], editable = "/home/bam/robot_models" },
 ]
 docs = [
@@ -1492,7 +1499,7 @@ docs = [
 
 [[package]]
 name = "robot-models-lib"
-version = "0.11.0"
+version = "0.12.0"
 source = { editable = "/home/bam/robot_models" }
 dependencies = [
     { name = "numpy" },
@@ -1529,7 +1536,7 @@ docs = [
 
 [[package]]
 name = "robot-msgs"
-version = "0.35.0"
+version = "0.36.0"
 source = { editable = "/home/bam/robot_msgs" }
 dependencies = [
     { name = "dataclass-values" },

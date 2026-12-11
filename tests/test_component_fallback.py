@@ -6,6 +6,8 @@ path, so every such type (switch/light first) failed D3 with ModuleNotFoundError
 gripper stands in for "a type with no class" here.
 """
 
+import pytest
+
 from robot_drivers import CAN_BUS, GRIPPER, SWITCH_LIGHT, IdealGripper, IdealSwitch
 from robot_drivers.can_bus import IdealCanBus
 from robot_drivers.component import COMPONENT_CLASS, check_component, component
@@ -32,3 +34,16 @@ def test_can_bus_goes_inside_can_bus_component_and_passes_d3():
     assert COMPONENT_CLASS[CAN_BUS.key] == "CanBusComponent"
     assert type(component(IdealCanBus("can0"), CAN_BUS)) is robot_components.CanBusComponent
     check_component(IdealCanBus("can0"), CAN_BUS)
+
+
+def test_without_robot_components_the_error_names_the_extra(monkeypatch):
+    """robot-components is the optional extra `component` (2026-12-11): without it, building a component says how to
+    install it, and `import robot_drivers` / `robot_drivers.component` still work."""
+    import sys
+
+    from robot_drivers import IdealServo
+    from robot_drivers.component import component
+
+    monkeypatch.setitem(sys.modules, "robot_components", None)
+    with pytest.raises(ImportError, match=r"robot-drivers\[component\]"):
+        component(IdealServo("hinge"))

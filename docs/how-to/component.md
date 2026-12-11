@@ -1,5 +1,7 @@
 # Wrap a driver as a component
 
+Needs the `component` extra: `pip install 'robot-drivers[component]'` (robot_components and like_keras under it).
+
 ```python
 import numpy as np
 from robot_msgs.control import ServoCommand

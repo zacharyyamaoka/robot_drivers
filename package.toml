@@ -33,4 +33,4 @@ for = "every message a driver reads, is commanded with and is configured with"
 [[built_on]]
 name = "robot-components"
 kind = "ours"
-for = "the like_keras component each driver goes inside (D3)"
+for = "the like_keras component each driver goes inside (D3; optional extra `component`)"

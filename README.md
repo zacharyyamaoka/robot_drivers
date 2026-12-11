@@ -99,7 +99,7 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 |---|---|---|
 | [robot-models-lib](https://github.com/zacharyyamaoka/robot_models) | ours | the contract vocabulary, the inner contracts and the models a twin runs on |
 | [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | every message a driver reads, is commanded with and is configured with |
-| robot-components | ours | the like_keras component each driver goes inside (D3) |
+| robot-components | ours | the like_keras component each driver goes inside (D3; optional extra `component`) |
 <!-- /package-graph:built-on -->
 <!-- --8<-- [end:built-on] -->
 

@@ -131,7 +131,7 @@ class DriverRulers:
         assert round_trip_mismatches(lossy(self._codec())), "a codec that loses every field passed: the round trip cannot say no"
 
     def test_d3_like_keras_component(self):
-        pytest.importorskip("robot_components", reason="D3 needs robot_components (robot_drivers' dependency)")
+        pytest.importorskip("robot_components", reason="D3 needs robot_components: pip install 'robot-drivers[component]'")
         from robot_drivers.component import check_component  # noqa: PLC0415
 
         check_component(self.spec.twin(), self.spec.contract)

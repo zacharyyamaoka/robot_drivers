@@ -46,6 +46,21 @@ def contract_of(driver: Any) -> Contract:
     return matches[0]
 
 
+_EXTRA_HINT = "robot_drivers.component needs robot_components: pip install 'robot-drivers[component]'"
+
+
+def _robot_components(module: str = "robot_components") -> Any:
+    """`module` from robot_components, or an ImportError naming the extra that installs it."""
+    import importlib  # noqa: PLC0415
+
+    try:
+        return importlib.import_module(module)
+    except ModuleNotFoundError as missing:
+        if missing.name and missing.name.split(".")[0] == "robot_components":
+            raise ImportError(_EXTRA_HINT) from missing
+        raise
+
+
 def component(driver: Any, contract: Contract | None = None, **options: Any) -> Any:
     """`driver` inside the like_keras component of its part type. `options` go to the component (robot_components:
     its Config fields; like_keras' wrapper: `robot`, `hz`)."""
@@ -53,12 +68,8 @@ def component(driver: Any, contract: Contract | None = None, **options: Any) -> 
     name = COMPONENT_CLASS.get(contract.key)
     if name is None:
         # WHY robot_components.hardware: like_keras.part moved there (like_keras A75, 7f7c62a).
-        from robot_components.hardware import part_component  # noqa: PLC0415
-
-        return part_component(driver, contract, **options)
-    import robot_components  # noqa: PLC0415
-
-    return getattr(robot_components, name)(driver=driver, **options)
+        return _robot_components("robot_components.hardware").part_component(driver, contract, **options)
+    return getattr(_robot_components(), name)(driver=driver, **options)
 
 
 def check_component(driver: Any, contract: Contract) -> None:
