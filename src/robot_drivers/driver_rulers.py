@@ -1,0 +1,148 @@
+"""The shared driver rulers, as pytest tests a driver inherits (docs/peps/0008). Imports pytest; the runtime never does.
+
+In a driver package's tests (one file, nothing else)::
+
+    from driver_moteus.spec import SPEC                      # a robot_drivers.driver_spec.DriverSpec
+    from robot_drivers.driver_rulers import DriverRulers
+
+    class TestMoteusRulers(DriverRulers):
+        spec = SPEC
+
+pytest then collects, for that driver:
+
+- ``test_twin_conformance[<check>]``: every conformance check on the twin backend (n/a is a skip, never a pass);
+- ``test_recorded_sessions_replay_identically``: each recorded real session in the bundle, replayed on a fresh twin,
+  answers identically (accept / reject / clamp); a declared bundle that is on this machine but empty fails;
+- ``test_a_doctored_recording_fails_the_replay``: the replay can say no;
+- ``test_a_twin_that_ignores_commands_fails_conformance``: the mutant twin fails at least one check that acts
+  (command, configure, reset, identify): a suite the mutant passes proves nothing;
+- ``test_inner_model_conformance[<check>]`` and ``test_an_inner_model_that_ignores_commands_fails_conformance``: the
+  same two on the inner seam (the physics model behind the twin, JOINT_MODEL / CAMERA_MODEL, docs/peps/0011) when the
+  spec declares ``inner``; skipped otherwise;
+- the D-ladder (``robot_drivers.ladder``): ``test_the_twin_runs_on_the_standard_model`` (every driver has a twin backend
+  on its part type's standard robot_models model: no ``inner`` for a servo or a camera is a FAIL), ``test_d1_*`` (the
+  message round trip, when the spec declares ``messages``), ``test_d3_like_keras_component`` (the twin inside its
+  type's like_keras component, ``robot_drivers.component``), and D0 / D4 skipped with the reason (device / host only).
+
+WHY a base class and not an auto-loaded plugin: nothing runs in a package that did not ask for it, and the driver's
+own file names its spec in one line. The oracle for the replay is the device's recorded replies, never the twin's code.
+"""
+
+from __future__ import annotations
+
+from typing import ClassVar
+
+import pytest
+
+from robot_drivers.conformance import NotApplicable, checks, run_case
+from robot_drivers.driver_spec import INNER_SEAMS, DriverSpec
+from robot_drivers.ladder import LEVEL, lossy, missing_messages, model_is_standard, round_trip_mismatches
+
+# The checks that act on a part: a twin that ignores its commands must fail at least one of them.
+ACTING_CHECKS = frozenset({"command", "configure", "configure_refuses", "reset", "identify"})
+
+
+class DriverRulers:
+    """Inherit and set ``spec``; every ``test_*`` here runs against it."""
+
+    spec: ClassVar[DriverSpec]
+
+    @pytest.mark.parametrize("check", checks(None), ids=lambda check: check.name)
+    def test_twin_conformance(self, check):
+        try:
+            check.fn(self.spec.case())
+        except NotApplicable as why:
+            pytest.skip(f"n/a: {why}")
+
+    def test_recorded_sessions_replay_identically(self):
+        if self.spec.replay_bundle is None:
+            pytest.skip(f"{self.spec.name}: no replay bundle declared yet")
+        if not self.spec.replay_bundle.is_dir():
+            pytest.skip(f"{self.spec.name}: the replay bundle {self.spec.replay_bundle} is not on this machine")
+        sessions = self.spec.sessions()
+        assert sessions, f"{self.spec.replay_bundle} holds no {self.spec.session_glob}: record a real session first"
+        failures = {path.name: mismatches for path in sessions if (mismatches := self.spec.replay_one(path))}
+        assert not failures, "\n".join(f"{name}: {'; '.join(map(str, found))}" for name, found in failures.items())
+
+    def test_a_doctored_recording_fails_the_replay(self):
+        if self.spec.doctored_replay is None and not self.spec.sessions():
+            pytest.skip(f"{self.spec.name}: no recorded session to doctor and no doctored_replay given")
+        assert self.spec.replay_doctored(), "a doctored recording replayed clean: the replay cannot say no"
+
+    @pytest.mark.parametrize("check", checks(None), ids=lambda check: check.name)
+    def test_inner_model_conformance(self, check):
+        case = self.spec.inner_case()
+        if case is None:
+            pytest.skip(f"{self.spec.name}: no inner seam declared (DriverSpec.inner)")
+        try:
+            check.fn(case)
+        except NotApplicable as why:
+            pytest.skip(f"n/a: {why}")
+
+    def test_an_inner_model_that_ignores_commands_fails_conformance(self):
+        case = self.spec.inner_case()
+        if case is None:
+            pytest.skip(f"{self.spec.name}: no inner seam declared (DriverSpec.inner)")
+        mutant = type(case)(f"{case.name} ignoring commands", case.contract, make=self.spec.inner_mutant,
+                            change=case.change, refused=case.refused)
+        failed = {outcome.check for outcome in run_case(mutant) if outcome.result == "fail"}
+        assert failed & ACTING_CHECKS, (
+            f"the inner model made to ignore its commands still passes every acting check {sorted(ACTING_CHECKS)}")
+
+    def test_a_twin_that_ignores_commands_fails_conformance(self):
+        case = self.spec.case()
+        mutant = type(case)(f"{case.name} ignoring commands", case.contract, make=self.spec.mutant,
+                            change=case.change, refused=case.refused)
+        failed = {outcome.check for outcome in run_case(mutant) if outcome.result == "fail"}
+        assert failed & ACTING_CHECKS, (
+            f"the twin made to ignore its commands still passes every acting check {sorted(ACTING_CHECKS)}: "
+            "the conformance suite cannot tell a twin that works from one that does not")
+
+
+    # ---------------------------------------------------------------- the D-ladder (robot_drivers.ladder)
+
+    def test_d0_vendor_only(self):
+        pytest.skip(f"D0 ({LEVEL['D0'].what}) needs the device: {LEVEL['D0'].ruler}")
+
+    def test_the_twin_runs_on_the_standard_model(self):
+        # WHY a FAIL, not a skip (Zach, 2026-12-10): every robot driver MUST have a twin backend, and that twin always
+        # runs on the standard robot_models model of its part type (SERVO -> JOINT_MODEL, CAMERA -> CAMERA_MODEL).
+        standard = INNER_SEAMS.get(self.spec.contract.part_type)
+        if standard is None:
+            pytest.skip(f"robot_models defines no standard inner model for a {self.spec.contract.key!r} part yet")
+        assert self.spec.inner is not None, (
+            f"{self.spec.name}: declare DriverSpec.inner, the {standard.key} part the twin pushes on "
+            f"(the standard robot_models model of a {self.spec.contract.part_type})")
+        assert self.spec.inner_contract is standard, (
+            f"{self.spec.name}: the twin's inner seam is {self.spec.inner_contract.key}, not the standard {standard.key}")
+        why = model_is_standard(self.spec.inner())
+        assert why is None, f"{self.spec.name}: {why}"
+
+    def test_d1_messages_round_trip(self):
+        codec = self._codec()
+        mismatches = round_trip_mismatches(codec)
+        assert not mismatches, "\n".join(mismatches)
+
+    def test_d1_covers_the_standard_messages(self):
+        missing = missing_messages(self._codec(), self.spec.contract)
+        assert not missing, f"{self.spec.name}: no D1 sample of {', '.join(missing)} ({self.spec.contract.key}'s standard messages)"
+
+    def test_d1_a_lossy_codec_fails(self):
+        assert round_trip_mismatches(lossy(self._codec())), "a codec that loses every field passed: the round trip cannot say no"
+
+    def test_d3_like_keras_component(self):
+        pytest.importorskip("robot_components", reason="D3 needs robot_components (robot_drivers' dependency)")
+        from robot_drivers.component import check_component  # noqa: PLC0415
+
+        check_component(self.spec.twin(), self.spec.contract)
+
+    def test_d4_robotdx(self):
+        pytest.skip(f"D4 ({LEVEL['D4'].what}) runs in io-diagnostics' host: {LEVEL['D4'].ruler}")
+
+    def _codec(self):
+        if getattr(self.spec, "messages", None) is None:
+            pytest.skip(f"{self.spec.name}: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)")
+        return self.spec.messages
+
+
+__all__ = ["ACTING_CHECKS", "DriverRulers"]

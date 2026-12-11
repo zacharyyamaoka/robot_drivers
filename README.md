@@ -1,0 +1,114 @@
+# robot-drivers
+
+<!-- WHY this README is light (Zach, 2026-12-10): it is the repo's map of content — what it is, how to start, where
+everything else lives. Its links go to the published docs pages, so they work on GitHub and on the docs home
+alike. The depth lives in docs/ (single source of truth); the docs home includes the marked sections
+below verbatim (pymdownx.snippets), so they are written once. Headings are the package standard: keep them. -->
+
+<!-- --8<-- [start:overview] -->
+**a driver (any part type) in → the same outside contract and the same D0–D4 acceptance ladder out**
+
+The OUTSIDE of every robot part: one protocol per part type (servo, camera, gripper, conveyor, encoder, compute, can bus), the stock generic driver behind each, and the shared driver acceptance ladder (D0 vendor-only to D4 RobotDx). Anything that implements a protocol is tested by the same rulers. The physics models and the inner contracts they answer stay in robot_models.
+
+📖 **[Docs](https://robot-drivers.zacharyyamaoka.com/)** · [Gallery](https://robot-drivers.zacharyyamaoka.com/gallery/) · [Contract](https://robot-drivers.zacharyyamaoka.com/explanation/contract/) · [Decisions](https://robot-drivers.zacharyyamaoka.com/peps/)
+<!-- --8<-- [end:overview] -->
+
+## Install
+
+<!-- --8<-- [start:install] -->
+```bash
+uv pip install -e /home/bam/robot_drivers   # private: no public remote yet (docs/peps/0001)
+```
+<!-- --8<-- [end:install] -->
+
+## Quick start
+
+<!-- --8<-- [start:quickstart] -->
+```python
+from robot_drivers import SERVO, IdealServo
+from robot_drivers.conformance import Case, run_case
+from robot_drivers.ladder import LEVELS
+
+case = Case("ideal servo", SERVO, make=lambda: IdealServo("hinge"))
+results = [outcome.result for outcome in run_case(case)]
+print(results.count("pass"), "checks pass,", results.count("fail"), "fail")
+
+for level in LEVELS:
+    print(level.key, level.title)
+```
+
+A driver package adopts every rung in one file (`tests/test_driver_rulers.py`):
+
+```text
+from robot_drivers.driver_rulers import DriverRulers
+from driver_moteus.spec import SPEC          # a robot_drivers.driver_spec.DriverSpec
+
+class TestMoteusRulers(DriverRulers):
+    spec = SPEC
+```
+<!-- --8<-- [end:quickstart] -->
+
+## Scope
+
+<!-- --8<-- [start:scope] -->
+**In scope:**
+
+- The OUTSIDE of every part type: one protocol and `Contract` per type (`SERVO`, `CAMERA_RGB/RGBD/HYPERSPECTRAL`,
+  `GRIPPER`, `CONVEYOR`, `ENCODER`, `COMPUTE` and the computer's parts, `CAN_BUS`).
+- The stock generic driver per type (`GenericServo`, `GenericCamera`) and the `Ideal*` parts (that driver over the M0
+  models), the `HardwareInterface*` adapters.
+- The acceptance rulers every driver inherits: `conformance` (one suite per type), `DriverRulers` + `DriverSpec`, the
+  D0–D4 `ladder`, and `component` (any driver inside its type's like_keras component, D3).
+
+**Out of scope, and where to look instead:**
+
+- The physics models and the INNER contracts a twin pushes on them through (`JOINT_MODEL`, `CAMERA_MODEL`):
+  [robot_models](https://github.com/zacharyyamaoka/robot_models).
+- The like_keras components themselves (`ServoComponent`, `CameraComponent`): robot_components.
+- A vendor's firmware twin and real backend: each `driver_<maker>` package.
+- The hardware interface of a whole cell (its shared world, bus and clock): the deployment, never a part.
+<!-- --8<-- [end:scope] -->
+
+## Docs
+
+<!-- --8<-- [start:docs-map] -->
+| | |
+|---|---|
+| [Tutorial](https://robot-drivers.zacharyyamaoka.com/tutorial/) | learn it by doing, simple → complex (the gallery, in order) |
+| [How-to](https://robot-drivers.zacharyyamaoka.com/how-to/) | recipes for one goal each |
+| [Reference](https://robot-drivers.zacharyyamaoka.com/reference/) | the API, generated from the code |
+| [Explanation](https://robot-drivers.zacharyyamaoka.com/explanation/) | why: the [contract](https://robot-drivers.zacharyyamaoka.com/explanation/contract/), the [decisions](https://robot-drivers.zacharyyamaoka.com/peps/) |
+<!-- --8<-- [end:docs-map] -->
+
+## Decisions
+
+One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all of them on the
+[docs site](https://robot-drivers.zacharyyamaoka.com/peps/)).
+
+<!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
+- [0001 · robot-drivers follows the package standard (package_template)](docs/peps/0001-adopt-the-package-standard.md) — accepted, 2026-12-10
+<!-- /package-graph:decisions -->
+
+## Built on
+
+<!-- --8<-- [start:built-on] -->
+<!-- package-graph:built-on — generated from package.toml by tools/package_graph.py; edit package.toml -->
+| Part | Kind | Used for |
+|---|---|---|
+| [robot-models-lib](https://github.com/zacharyyamaoka/robot_models) | ours | the contract vocabulary, the inner contracts and the models a twin runs on |
+| [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | every message a driver reads, is commanded with and is configured with |
+| robot-components | ours | the like_keras component each driver goes inside (D3) |
+<!-- /package-graph:built-on -->
+<!-- --8<-- [end:built-on] -->
+
+## Used by
+
+<!-- --8<-- [start:used-by] -->
+<!-- package-graph:used-by — generated from the other packages' built_on by tools/package_graph.py; never hand-edit -->
+_No package under the scanned roots lists this one in its `built_on` yet._
+<!-- /package-graph:used-by -->
+<!-- --8<-- [end:used-by] -->
+
+## License
+
+MIT

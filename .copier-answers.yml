@@ -1,0 +1,17 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 3912a21
+_src_path: gh:zacharyyamaoka/package_template
+author: Zach Yamaoka
+kind: library
+languages:
+- python
+module: robot_drivers
+name: robot-drivers
+one_line: a driver (any part type) in → the same outside contract and the same D0–D4
+    acceptance ladder out
+owner: zacharyyamaoka
+summary: 'The OUTSIDE of every robot part: one protocol per part type (servo, camera,
+    gripper, conveyor, encoder, compute, can bus), the stock generic driver behind
+    each, and the shared driver acceptance ladder (D0 vendor-only to D4 RobotDx).
+    Anything that implements a protocol is tested by the same rulers. The physics
+    models and the inner contracts they answer stay in robot_models.'
