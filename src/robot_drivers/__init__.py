@@ -81,7 +81,8 @@ CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_R
 # WHY after the contracts: the base (robot_models'), the generic driver, the ideal parts and the adapters implement them.
 from robot_models.interfaces.base import ActuatorBase, PartBase
 # WHY the generic driver before the ideal parts: they are it, over the M0 models (robot_models docs/peps/0012)
-from robot_drivers.generic import GenericCamera, GenericServo
+from robot_drivers.generic import GenericCamera, GenericFOCDriver
+from robot_drivers.foc import FocDriver, model_slot
 from robot_drivers.ideal import (
     IdealCamera,
     IdealComputer,
@@ -118,6 +119,17 @@ __all__ = [
     "COMPUTE", "Computer", "ComputerSettings", "ComputerState", "IdealComputer", "ReaderSettings",
     "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
     "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
-    "GenericCamera", "GenericServo",
+    "GenericCamera", "GenericFOCDriver", "FocDriver", "model_slot",
     "IdealSwitch", "SWITCH_KINDS", "SWITCH_LIGHT", "Switch", "SwitchSettings",
 ]
+
+
+def __getattr__(name: str):
+    # WHY (2026-12-11, docs/peps/0004): `GenericServo` is `GenericFOCDriver` now; the old name still imports, warning.
+    if name == "GenericServo":
+        import warnings
+
+        warnings.warn("robot_drivers.GenericServo is GenericFOCDriver now (docs/peps/0004)", DeprecationWarning,
+                      stacklevel=2)
+        return GenericFOCDriver
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

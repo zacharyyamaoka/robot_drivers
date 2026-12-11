@@ -2,11 +2,11 @@
 
     from robot_msgs.control import ServoCommand
     import numpy as np
-    from robot_drivers.generic import GenericServo
+    from robot_drivers.generic import GenericFOCDriver
     from robot_models.interfaces.joint_model import joint_model_part
     from robot_models.joint_model import RigidJointModel
 
-    servo = GenericServo("hinge", model=joint_model_part(RigidJointModel(), name="hinge"))
+    servo = GenericFOCDriver("hinge", model=joint_model_part(RigidJointModel(), name="hinge"))
     servo.command(ServoCommand(name=("hinge",), position=np.array([0.5])))  # one board period
     servo.read()                                                             # ServoState
     servo.tick()                                                             # the board's loop runs on, no new command
@@ -23,7 +23,7 @@ The servo's firmware is a pure core over data plus a thin shell:
 
 - `FirmwareState` (frozen): the settings table, the loop, the latched command, the measured joint, the watchdog;
 - `sense(state, position, velocity)` and `step(state, command | None, dt) -> (state, effort)`: pure, nothing mutated;
-- `GenericServo` holds one state, reads the model's `JointState`, steps, and sends `JointCommand(mode="effort")`.
+- `GenericFOCDriver` (was `GenericServo`, still importable under that name, deprecated) holds one state, reads the model's `JointState`, steps, and sends `JointCommand(mode="effort")`.
 
 The loop is `PdLoop` (position + velocity loop with feedforward; a ServoCommand's stiffness / damping replace its gains
 when given) or `IdealLoop` (the ideal drive's inverse dynamics: the torque that puts the known inertia on the
@@ -52,6 +52,7 @@ from robot_drivers import camera as _camera
 from robot_drivers import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_drivers.camera import CAMERA_FRAMES
+from robot_drivers.foc import model_slot
 from robot_drivers.servo import ServoSettings
 from robot_models.interfaces.signatures import InnerModel
 
@@ -265,10 +266,13 @@ def _period_of(model: InnerModel, period_s: float | None) -> tuple[float, int]:
 # ---------------------------------------------------------------------------------------------- the servo
 
 
-class GenericServo(_TakesMappings, ActuatorBase):
-    """SERVO on the outside, JOINT_MODEL underneath: a textbook firmware pushing on `model` through effort commands.
+class GenericFOCDriver(_TakesMappings, ActuatorBase):
+    """A FOC driver (`robot_drivers.foc.FocDriver`, docs/peps/0004) with a textbook firmware: SERVO on the outside, the
+    model slot underneath, pushed through effort commands. One possible implementation of the type; driver_moteus'
+    `MoteusServoPart` is another, over the same slot.
 
-    `model` is anything with the `joint_model` signature (docs/peps/0013): a part answering JOINT_MODEL
+    `model` is anything the slot takes (`robot_drivers.foc.model_slot`, robot_models docs/peps/0013): a bare float
+    `JointModel` (put behind JOINT_MODEL at the default tick), a part answering JOINT_MODEL
     (`joint_model_part(...)`: rigid, a servo ladder rung, one joint of a MuJoCo world), a stepped callable
     (`SteppedRigidJoint`, a plain function: pushed as `model(command, dt_s=...)`) or a free-running model
     (`FreeRunning`, a live sim: `write(command)` / `read()`). Each `command()` or `tick()` advances one `period_s`
@@ -287,7 +291,8 @@ class GenericServo(_TakesMappings, ActuatorBase):
                  velocity_limit: float = math.inf) -> None:
         super().__init__(name)
         self.model = model
-        self.inner = InnerModel.of(model)  # WHY one adapter chosen by what the model is (PEP 0013 step 2)
+        # WHY the shared slot, not InnerModel.of here: every FOC driver takes the same models (docs/peps/0004)
+        self.inner = model_slot(model, name=name)
         self.period_s, self.model_ticks = _period_of(self.inner, period_s)
         self.effort_limit, self.velocity_limit = float(effort_limit), float(velocity_limit)
         self.loop = loop if loop is not None else PdLoop()
@@ -441,6 +446,18 @@ class GenericCamera(_TakesMappings, PartBase):
         return {"kind": self.kind, "stamp": float(frame.header.stamp), "width": int(width), "height": int(height)}
 
 
+def __getattr__(name: str) -> Any:
+    # WHY kept, warning (2026-12-11, docs/peps/0004): `GenericServo` was this driver's name before the FOC driver type;
+    # callers keep working and are told the new name.
+    if name == "GenericServo":
+        import warnings
+
+        warnings.warn("robot_drivers.generic.GenericServo is GenericFOCDriver now (docs/peps/0004)", DeprecationWarning,
+                      stacklevel=2)
+        return GenericFOCDriver
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
 __all__ = ["DEFAULT_KD_NM_S_RAD", "DEFAULT_KP_NM_RAD", "DEFAULT_WATCHDOG_TIMEOUT_S", "FirmwareSettings", "FirmwareState",
-           "GenericCamera", "GenericServo", "IdealLoop", "LatchedCommand", "PdLoop", "configure", "develop_rgb8",
+           "GenericCamera", "GenericFOCDriver", "IdealLoop", "LatchedCommand", "PdLoop", "configure", "develop_rgb8",
            "latch", "sense", "step"]

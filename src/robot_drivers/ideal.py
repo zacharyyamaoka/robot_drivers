@@ -65,7 +65,7 @@ from robot_drivers.computer_parts import (
 )
 from robot_drivers.conveyor import ConveyorSettings
 from robot_drivers.encoder import EncoderSettings
-from robot_drivers.generic import GenericCamera, GenericServo, IdealLoop
+from robot_drivers.generic import GenericCamera, GenericFOCDriver, IdealLoop
 from robot_drivers.gripper import GripperSettings
 from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.interfaces.signatures import SteppedSwitch
@@ -102,7 +102,7 @@ def _first(values: Any, default: float = math.nan) -> float:
     return default if values is None else float(np.asarray(values, dtype=float)[0])
 
 
-class IdealServo(GenericServo):
+class IdealServo(GenericFOCDriver):
     """Perfect tracking at most `max_velocity` per period: the generic driver (interfaces/generic.py) with the ideal
     drive's loop (`IdealLoop`) over the servo ladder's joint (actuators/servo/joint_models.py) behind JOINT_MODEL. Each
     `command()` the ideal drive applies the torque that puts the rung's inertia on the rate-limited target velocity in

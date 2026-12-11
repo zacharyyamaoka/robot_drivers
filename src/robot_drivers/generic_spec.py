@@ -6,7 +6,7 @@
     class TestGenericServoRulers(DriverRulers):
         spec = SERVO_SPEC
 
-Twin = `GenericServo` over a rigid joint / `GenericCamera` over the ideal pinhole looking at `IdealScene`; inner = that
+Twin = `GenericFOCDriver` over a rigid joint / `GenericCamera` over the ideal pinhole looking at `IdealScene`; inner = that
 model behind JOINT_MODEL / CAMERA_MODEL. No replay bundle: the generic driver copies no device, so there is nothing
 recorded to replay (a vendor driver that extends it brings its own).
 """
@@ -18,7 +18,7 @@ from robot_msgs.sensor import CameraSettings
 from robot_drivers.camera import CAMERA_RGBD
 from robot_models.interfaces.camera_model import camera_model_part
 from robot_drivers.driver_spec import DriverSpec
-from robot_drivers.generic import GenericCamera, GenericServo
+from robot_drivers.generic import GenericCamera, GenericFOCDriver
 from robot_models.interfaces.joint_model import joint_model_part
 from robot_drivers.servo import SERVO, ServoSettings
 from robot_models.joint_model import RigidJointModel
@@ -38,7 +38,7 @@ def ideal_lens():
 SERVO_SPEC = DriverSpec(
     name="generic servo",
     contract=SERVO,
-    parts={"twin": lambda: GenericServo("hinge", model=rigid_hinge())},
+    parts={"twin": lambda: GenericFOCDriver("hinge", model=rigid_hinge())},
     refused=ServoSettings(max_effort=20.0),  # above the board's effort_limit (10 N.m): refused, never clamped
     inner=rigid_hinge,
 )

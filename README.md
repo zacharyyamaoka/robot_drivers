@@ -55,7 +55,7 @@ class TestMoteusRulers(DriverRulers):
 
 - The OUTSIDE of every part type: one protocol and `Contract` per type (`SERVO`, `CAMERA_RGB/RGBD/HYPERSPECTRAL`,
   `GRIPPER`, `CONVEYOR`, `ENCODER`, `COMPUTE` and the computer's parts, `CAN_BUS`).
-- The stock generic driver per type (`GenericServo`, `GenericCamera`) and the `Ideal*` parts (that driver over the M0
+- The stock generic driver per type (`GenericFOCDriver`, the `FocDriver` type's textbook implementation (docs/peps/0004), and `GenericCamera`) and the `Ideal*` parts (that driver over the M0
   models), the `HardwareInterface*` adapters.
 - The acceptance rulers every driver inherits: `conformance` (one suite per type), `DriverRulers` + `DriverSpec`, the
   D0–D4 `ladder`, and `component` (any driver inside its type's like_keras component, D3).
