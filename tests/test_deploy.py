@@ -156,3 +156,14 @@ def test_a_runner_red_first_deployment_leaves_nothing_deployed(driver, root):
     assert not result.deployed
     assert not (root / "drivers" / "driver_pinned").exists()
     assert "driver_pinned" not in deploy.records()
+
+
+def test_a_deployment_syncs_the_drivers_hardware_extra_only(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "d"\n[project.optional-dependencies]\n'
+                                             'real = ["vendor"]\nsim = ["mujoco"]\ndora = ["dora-rs"]\n')
+    assert deploy.hardware_extras(tmp_path) == ["real"]
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "d"\n[project.optional-dependencies]\n'
+                                             'hardware = ["opencv-python"]\n')
+    assert deploy.hardware_extras(tmp_path) == ["hardware"]
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "d"\n')
+    assert deploy.hardware_extras(tmp_path) == []

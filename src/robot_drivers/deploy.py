@@ -69,12 +69,31 @@ def deployed_repos() -> list[Path]:
     return found
 
 
+# WHY the hardware extra (2026-12-11): a deployment exists to drive the real device, and a driver keeps its vendor SDK
+# optional (`driver-realsense[real]` -> pyrealsense2); a plain sync left the D405's owner with "needs pyrealsense2".
+# Only these names, not --all-extras: sim / dora extras pull mujoco and dora-rs into every owner.
+HARDWARE_EXTRAS = ("real", "hardware")
+
+
+def hardware_extras(path: Path) -> list[str]:
+    """The driver's hardware extras by convention name (`real`, or `hardware`), as declared in its pyproject."""
+    import tomllib  # noqa: PLC0415
+
+    try:
+        declared = tomllib.loads((Path(path) / "pyproject.toml").read_text(encoding="utf-8"))["project"].get(
+            "optional-dependencies", {})
+    except (OSError, KeyError, tomllib.TOMLDecodeError):
+        return []
+    return [name for name in HARDWARE_EXTRAS if name in declared]
+
+
 def _sync(path: Path) -> None:
     """The deployment's own environment: `uv sync --frozen` from its lock (nothing re-resolved)."""
     if not (path / "pyproject.toml").is_file():
         return
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
-    done = subprocess.run(["uv", "sync", "--frozen", "--project", str(path)], cwd=path, env=env, capture_output=True,
+    extras = [arg for extra in hardware_extras(path) for arg in ("--extra", extra)]
+    done = subprocess.run(["uv", "sync", "--frozen", *extras, "--project", str(path)], cwd=path, env=env, capture_output=True,
                           text=True, stdin=subprocess.DEVNULL, timeout=1800)
     if done.returncode != 0:
         raise RuntimeError(f"uv sync --frozen in {path}: {(done.stderr.strip().splitlines() or ['failed'])[-1]}")
