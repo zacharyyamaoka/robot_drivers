@@ -1,0 +1,169 @@
+{
+ "schema": "contract-page/0",
+ "title": "Computer",
+ "sections": [
+  {
+   "title": "Overview",
+   "panels": [
+    {
+     "kind": "values",
+     "title": "Computer",
+     "source": "state",
+     "side_effect": "query",
+     "fields": [
+      {
+       "path": "name",
+       "unit": "",
+       "label": "host"
+      },
+      {
+       "path": "board",
+       "unit": "",
+       "label": "board"
+      },
+      {
+       "path": "uptime",
+       "unit": "s",
+       "label": "uptime"
+      },
+      {
+       "path": "load_average",
+       "unit": "1",
+       "label": "load average"
+      },
+      {
+       "path": "header.stamp",
+       "unit": "s",
+       "label": "stamp"
+      }
+     ]
+    },
+    {
+     "kind": "plot",
+     "title": "Load average",
+     "source": "state",
+     "side_effect": "query",
+     "fields": [
+      {
+       "path": "load_average",
+       "unit": "1",
+       "label": "1, 5, 15 min"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Clock",
+   "panels": [
+    {
+     "kind": "plot",
+     "title": "Offset",
+     "source": "state",
+     "side_effect": "query",
+     "fields": [
+      {
+       "path": "clock.offset",
+       "unit": "s",
+       "label": "offset"
+      }
+     ]
+    },
+    {
+     "kind": "values",
+     "title": "Sync",
+     "source": "state",
+     "side_effect": "query",
+     "fields": [
+      {
+       "path": "clock.source",
+       "unit": "",
+       "label": "source"
+      },
+      {
+       "path": "clock.synced",
+       "unit": "",
+       "label": "synced"
+      },
+      {
+       "path": "clock.offset",
+       "unit": "s",
+       "label": "offset"
+      },
+      {
+       "path": "clock.server",
+       "unit": "",
+       "label": "server"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Filesystems",
+   "panels": [
+    {
+     "kind": "plot",
+     "title": "Used",
+     "source": "state",
+     "side_effect": "query",
+     "fields": [
+      {
+       "path": "filesystem_used",
+       "unit": "B",
+       "label": "used"
+      }
+     ]
+    },
+    {
+     "kind": "values",
+     "title": "Now",
+     "source": "state",
+     "side_effect": "query",
+     "fields": [
+      {
+       "path": "filesystems",
+       "unit": "",
+       "label": "mount point"
+      },
+      {
+       "path": "filesystem_total",
+       "unit": "B",
+       "label": "total"
+      },
+      {
+       "path": "filesystem_used",
+       "unit": "B",
+       "label": "used"
+      },
+      {
+       "path": "filesystem_free",
+       "unit": "B",
+       "label": "free"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Settings",
+   "panels": [
+    {
+     "kind": "settings_form",
+     "title": "Reader settings",
+     "source": "settings",
+     "side_effect": "changes",
+     "fields": [
+      {
+       "path": "sample_period",
+       "unit": "",
+       "label": "sample period",
+       "type": "float"
+      }
+     ],
+     "generated": true
+    }
+   ]
+  }
+ ]
+}

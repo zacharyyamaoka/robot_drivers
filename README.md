@@ -86,9 +86,9 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 [docs site](https://zacharyyamaoka.github.io/robot_drivers/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
-- [0004 · Every FOC driver is one type: the SERVO outside and the joint-model slot inside; GenericFOCDriver and MoteusServoPart are two implementations](docs/peps/0004-every-foc-driver-is-one-type-the-servo.md) — accepted, 2026-12-11
-- [0003 · The switch outside is one part type with kinds (light now), on/off only, with a watchdog setting and like_keras' re-send keep-alive](docs/peps/0003-switch-outside-on-off-with-kinds.md) — accepted, 2026-12-10
-- [0002 · robot-drivers follows the package standard (package_template)](docs/peps/0002-adopt-the-package-standard.md) — accepted, 2026-12-10
+- [0007 · RobotDx may call robot-drivers launch on a user's press, and reads each contract's page and utilities from a generated contracts.json](docs/peps/0007-robotdx-may-call-robot-drivers-launch-on-a.md) — accepted, 2026-12-11
+- [0006 · The Component Launcher is robot_drivers' registry driving udev and systemd, and a driver provides one owner builder](docs/peps/0006-the-component-launcher-is-robot-drivers-registry-driving.md) — accepted, 2026-12-11
+- [0005 · A driver registers its devices as static [[driver.match]] entries in robot-driver.toml (schema 2), and robot-drivers check is the gate](docs/peps/0005-a-driver-registers-its-devices-as-static-driver.md) — accepted, 2026-12-11
 <!-- /package-graph:decisions -->
 
 ## Built on
@@ -107,7 +107,9 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 
 <!-- --8<-- [start:used-by] -->
 <!-- package-graph:used-by — generated from the other packages' built_on by tools/package_graph.py; never hand-edit -->
-_No package under the scanned roots lists this one in its `built_on` yet._
+| Project | Uses it for |
+|---|---|
+| [driver-iot-relay](https://zacharyyamaoka.github.io/driver-iot-relay/) | SWITCH_LIGHT, SWITCH_PAGE, the conformance suite, the D1 ladder and the D3 component (PEP 0003) |
 <!-- /package-graph:used-by -->
 <!-- --8<-- [end:used-by] -->
 

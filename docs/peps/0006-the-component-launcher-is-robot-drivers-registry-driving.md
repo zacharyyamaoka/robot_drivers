@@ -8,7 +8,7 @@ date: 2026-12-11
 decided_by: Claude (Opus 5.5), on Zach's ask
 supersedes:
 superseded_by:
-related: ["[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/io-monitor/0012-robotdx-reaches-a-part-only-through-its-like|io-monitor 0012]]", "[[Decisions/io-monitor/0013-a-developer-view-of-the-driver-registry-and|io-monitor 0013]]", "[[C - Device Ownership and Attach-or-Launch (Hotplug to Owner Process)]]"]
+related: ["[[0007-robotdx-may-call-robot-drivers-launch-on-a]]", "[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/io-monitor/0012-robotdx-reaches-a-part-only-through-its-like|io-monitor 0012]]", "[[Decisions/io-monitor/0013-a-developer-view-of-the-driver-registry-and|io-monitor 0013]]", "[[C - Device Ownership and Attach-or-Launch (Hotplug to Owner Process)]]"]
 tags: [decision]
 ---
 
@@ -271,7 +271,9 @@ generic ST serial port       -> refuse  vid:pid-only claim: would open someone e
 
 - **io-monitor (RobotDx): a read-only observer.** It shows what `owners()` shows (it may run `robot-drivers owners
   --json` or read the same things itself: unit state, the lock holder from `/proc/locks`, whether the name answers) and
-  attaches to the name. It never calls `launch`, never opens a device, never starts a unit. Its rows: "owned by
+  attaches to the name. ~~It never calls `launch`~~ (superseded 2026-12-11 by
+  [PEP 0007](0007-robotdx-may-call-robot-drivers-launch-on-a.md): it may run `robot-drivers launch` on a person's
+  confirmed press), never opens a device, never starts a unit itself. Its rows: "owned by
   lk-owner (plug-in)", "owned by fivebar deployment pid N", "claimed, no owner", "owner failed: <last journal line>",
   "held without the lock by pid N". Its registry reading (PEP 0013's probe) moves to the TOML registry when registry-v2
   lands, so RobotDx and the launcher read one source.

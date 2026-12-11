@@ -26,7 +26,7 @@ from pathlib import Path
 
 from robot_msgs.control import Usb, matches, parse_address_key
 
-MATCH_FIELDS = ("key", "manufacturer", "product")
+MATCH_FIELDS = ("key", "manufacturer", "product", "contract", "children")
 HOSTNAME = "{hostname}"
 """The one placeholder a key may carry: this machine's host name (a computer driver claims the machine it runs on)."""
 STRONG, WEAK = "strong", "weak"
@@ -39,11 +39,18 @@ STRANGER_MANUFACTURER, STRANGER_PRODUCT = "Some Other Vendor", "Some Other Devic
 
 @dataclass(frozen=True)
 class Match:
-    """One ``[[driver.match]]``: a device-key pattern and the USB strings a claimed device must also carry."""
+    """One ``[[driver.match]]``: a device-key pattern and the USB strings a claimed device must also carry, plus the
+    ``contract`` (a ``robot_drivers.CONTRACTS`` key) of the device row it claims and the ``children`` (CONTRACTS keys) an
+    owner finds behind it by a scan. The registry fills ``contract`` with the driver's part type when it has exactly one.
+
+    WHY contract and children here (2026-12-11, RobotDx device pages, docs/peps/0007): RobotDx draws a claimed device's
+    page from the contract catalog before any owner runs, and names what is behind it ("Behind it: servo, conveyor")."""
 
     key: str
     manufacturer: str | None = None
     product: str | None = None
+    contract: str | None = None
+    children: tuple[str, ...] = ()
 
     @property
     def expanded_key(self) -> str:
@@ -55,30 +62,47 @@ class Match:
 
     def as_toml(self) -> str:
         lines = ["[[driver.match]]", f"key = {_quote(self.key)}"]
-        lines += [f"{name} = {_quote(value)}" for name in ("manufacturer", "product") if (value := getattr(self, name))]
+        lines += [f"{name} = {_quote(value)}" for name in ("manufacturer", "product", "contract")
+                  if (value := getattr(self, name))]
+        if self.children:
+            lines.append("children = [" + ", ".join(_quote(child) for child in self.children) + "]")
         return "\n".join(lines) + "\n"
 
 
-UTILITY_FIELDS = ("name", "title", "summary", "side_effect", "needs_owner")
+UTILITY_FIELDS = ("name", "title", "summary", "side_effect", "needs_owner", "exclusive", "contract", "module")
+_MODULE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 
 
 @dataclass(frozen=True)
 class Utility:
-    """One reserved ``[[driver.utility]]``: robot_models' ``Utility`` (``name``, ``title``, ``summary``, ``side_effect``) plus
-    ``needs_owner``: False = RobotDx may offer it before attaching to the device's owner process. Optional; robot_drivers only
-    checks it (another session fills these in)."""
+    """One ``[[driver.utility]]``: robot_models' ``Utility`` (``name``, ``title``, ``summary``, ``side_effect``) plus
+
+    - ``needs_owner``: False = RobotDx may run it before attaching to the device's owner process;
+    - ``exclusive``: True = the device must have NO owner while it runs (a vendor tool, a flash); requires needs_owner False;
+    - ``contract``: the CONTRACTS key of the node it targets (None = the match's own contract); a match's ``children`` key
+      means it is offered on those child rows;
+    - ``module``: required when needs_owner is False: RobotDx runs ``<driver>/.venv/bin/python -I -m <module> --device
+      <name> --utility <name> [--node <path>] [--dry-run]``, which prints ONE JSON line (a ``UtilityResult``) and exits
+      0 ok, 2 refused, anything else an error.
+
+    The standard names (check_comms, reset, identify) are never declared here: they come from the contract."""
 
     name: str
     title: str
     summary: str
     side_effect: str
     needs_owner: bool = True
+    exclusive: bool = False
+    contract: str | None = None
+    module: str | None = None
 
 
 def utility_problems(item) -> list[str]:
-    """What is wrong with one ``[[driver.utility]]`` table ([] = fine). WHY robot_models' own Utility as the check: the four
-    fields mean exactly what they mean on a Part (snake_case name, standard titles, SIDE_EFFECTS), not a copy of its rules."""
+    """What is wrong with one ``[[driver.utility]]`` table on its own ([] = fine). WHY robot_models' own Utility as the
+    check: the four fields mean exactly what they mean on a Part (snake_case name, SIDE_EFFECTS), not a copy of its rules.
+    Whether ``contract`` is a known node and ``module`` imports is the registry's check (it knows the driver)."""
 
+    from robot_models.interfaces.core import STANDARD_TITLES  # noqa: PLC0415
     from robot_models.interfaces.core import Utility as PartUtility  # noqa: PLC0415
 
     if not isinstance(item, dict):
@@ -86,16 +110,56 @@ def utility_problems(item) -> list[str]:
     label = item.get("name")
     problems = [f"utility {label!r}: {name} must be a string, got {item.get(name)!r}"
                 for name in ("name", "title", "summary", "side_effect") if not isinstance(item.get(name), str)]
-    if "needs_owner" in item and not isinstance(item["needs_owner"], bool):
-        problems.append(f"utility {label!r}: needs_owner must be true or false, got {item['needs_owner']!r}")
+    for name in ("needs_owner", "exclusive"):
+        if name in item and not isinstance(item[name], bool):
+            problems.append(f"utility {label!r}: {name} must be true or false, got {item[name]!r}")
+    for name in ("contract", "module"):
+        if name in item and (not isinstance(item[name], str) or not item[name].strip()):
+            problems.append(f"utility {label!r}: {name} must be a non-empty string, got {item[name]!r}")
     extra = sorted(set(item) - set(UTILITY_FIELDS))
     if extra:
         problems.append(f"utility {label!r} has unknown field(s) {extra} (known: {list(UTILITY_FIELDS)})")
-    if not problems:
-        try:
-            PartUtility(item["name"], item["title"], item["summary"], item["side_effect"])
-        except (ValueError, TypeError) as error:
-            problems.append(f"utility {label!r}: {error}")
+    if problems:
+        return problems
+    if label in STANDARD_TITLES:
+        # WHY (2026-12-11, docs/peps/0007): the contract's catalog already offers check_comms / reset / identify on every
+        # row of its type; a TOML copy would be a second, driftable definition of the same thing.
+        problems.append(f"utility {label!r} is a standard name: it comes from the contract (robot_drivers/contracts.json), "
+                        "never from robot-driver.toml")
+    needs_owner, exclusive = item.get("needs_owner", True), item.get("exclusive", False)
+    if exclusive and needs_owner:
+        problems.append(f"utility {label!r}: exclusive = true means the device must have no owner, so it needs "
+                        "needs_owner = false")
+    module = item.get("module")
+    if not needs_owner and module is None:
+        problems.append(f"utility {label!r}: needs_owner = false runs without the owner, so it needs module = "
+                        "\"<package>.<module>\" (run as python -I -m <module> --device <name> --utility <name>)")
+    if module is not None and not _MODULE.match(module):
+        problems.append(f"utility {label!r}: module {module!r} is not a dotted module name")
+    try:
+        PartUtility(item["name"], item["title"], item["summary"], item["side_effect"])
+    except (ValueError, TypeError) as error:
+        problems.append(f"utility {label!r}: {error}")
+    return problems
+
+
+def match_problems(item: dict, known: set[str] | dict) -> list[str]:
+    """What is wrong with one ``[[driver.match]]``'s ``contract`` / ``children`` against the ``known`` CONTRACTS keys."""
+    label = item.get("key")
+    problems = []
+    contract = item.get("contract")
+    if contract is not None:
+        if not isinstance(contract, str):
+            problems.append(f"match {label!r}: contract must be a string (a robot_drivers contract key), got {contract!r}")
+        elif contract not in known:
+            problems.append(f"match {label!r}: contract {contract!r} is not a robot_drivers contract ({sorted(known)})")
+    children = item.get("children", [])
+    if not isinstance(children, list) or not all(isinstance(child, str) for child in children):
+        problems.append(f"match {label!r}: children must be a list of contract keys, got {children!r}")
+    else:
+        unknown = [child for child in children if child not in known]
+        if unknown:
+            problems.append(f"match {label!r}: children {unknown} are not robot_drivers contracts ({sorted(known)})")
     return problems
 
 
@@ -305,6 +369,6 @@ def recorded(repo: Path) -> list[Path]:
     return sorted(path for path in base.iterdir() if path.is_dir()) if base.is_dir() else []
 
 
-__all__ = ["UTILITY_FIELDS", "Utility", "utility_problems", "ATTRIBUTES", "HOSTNAME", "MATCH_FIELDS", "STRONG", "WEAK", "Claim", "Match", "UsbDevice", "best_claim", "claim",
+__all__ = ["UTILITY_FIELDS", "Utility", "match_problems", "utility_problems", "ATTRIBUTES", "HOSTNAME", "MATCH_FIELDS", "STRONG", "WEAK", "Claim", "Match", "UsbDevice", "best_claim", "claim",
            "fixture_name", "is_usb_device", "plugged_usb", "problems_of", "read_usb", "record", "recorded", "resolve",
            "stranger"]
