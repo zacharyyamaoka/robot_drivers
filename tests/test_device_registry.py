@@ -335,24 +335,38 @@ def test_the_d_plug_cell_is_the_replay(tmp_path):
     assert registry.plug_cell(software, roots=[tmp_path]).status == "not declared"
 
 
-# ----- [[driver.utility]]: reserved in schema 2, shape-checked when present -------------------------------------------
-UTILITY = '\n[[driver.utility]]\nname = "identify"\nneeds_owner = false\ndescription = "wiggle the servo"\n'
+# ----- [[driver.utility]]: reserved in schema 2, robot_models' Utility + needs_owner, type-checked when present --------
+UTILITY = ('\n[[driver.utility]]\nname = "identify"\ntitle = "Identify"\nsummary = "Wiggle the servo"\nside_effect = "moves"\n'
+           'needs_owner = false\n')
+
+
+def with_utility(text: str) -> str:
+    return GOOD_TOML.replace("[[driver.match]]", text + "\n[[driver.match]]", 1)
 
 
 def test_a_utility_list_is_optional_and_loads(tmp_path):
-    make_repo(tmp_path, toml=GOOD_TOML.replace("[[driver.match]]", UTILITY + "\n[[driver.match]]", 1))
+    make_repo(tmp_path, toml=with_utility(UTILITY))
     declaration = next(iter(discover([tmp_path])))
-    assert declaration.utilities == (devices.Utility("identify", needs_owner=False, description="wiggle the servo"),)
+    assert declaration.utilities == (devices.Utility("identify", "Identify", "Wiggle the servo", "moves", needs_owner=False),)
     assert red(make_repo(tmp_path / "plain"), [tmp_path / "plain"]) == []  # absent is fine
 
 
-@pytest.mark.parametrize("bad", ['\n[[driver.utility]]\nneeds_owner = false\n', '\n[[driver.utility]]\nname = "x"\nneeds_owner = "no"\n',
-                                 '\n[[driver.utility]]\nname = "x"\nowner = true\n'])
+@pytest.mark.parametrize("bad", [
+    UTILITY.replace('name = "identify"\n', ""),                       # no name
+    UTILITY.replace('title = "Identify"\n', ""),                      # no title
+    UTILITY.replace('"moves"', '"explodes"'),                          # side_effect outside robot_models' SIDE_EFFECTS
+    UTILITY.replace("needs_owner = false", 'needs_owner = "no"'),      # needs_owner not a bool
+    UTILITY.replace('summary = "Wiggle the servo"', "summary = 3"),    # summary not a str
+    UTILITY + "owner = true\n",                                       # unknown field
+    UTILITY.replace('title = "Identify"', 'title = "Blink"'),          # a standard name keeps its standard title
+])
 def test_a_misshapen_utility_is_red(tmp_path, bad):
-    repo = make_repo(tmp_path, toml=GOOD_TOML.replace("[[driver.match]]", bad + "\n[[driver.match]]", 1))
-    assert any("utility" in problem for problem in red(repo, [tmp_path])), red(repo, [tmp_path])
+    repo = make_repo(tmp_path, toml=with_utility(bad))
+    problems = red(repo, [tmp_path])
+    assert any("utility" in problem for problem in problems), problems
 
 
 def test_needs_owner_defaults_to_true(tmp_path):
-    make_repo(tmp_path, toml=GOOD_TOML.replace("[[driver.match]]", '\n[[driver.utility]]\nname = "reset"\n\n[[driver.match]]', 1))
-    assert next(iter(discover([tmp_path]))).utilities == (devices.Utility("reset"),)
+    make_repo(tmp_path, toml=with_utility('\n[[driver.utility]]\nname = "reset"\ntitle = "Reset…"\nsummary = "Reboot it"\n'
+                                          'side_effect = "interrupts"\n'))
+    assert next(iter(discover([tmp_path]))).utilities[0].needs_owner is True
