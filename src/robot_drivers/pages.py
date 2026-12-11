@@ -196,7 +196,19 @@ CAN_BUS_PAGE = Page("CAN bus", (
     Section("Settings", (SettingsForm(title="Bus settings"),)),
 ))
 
+# ---------------------------------------------------------------------------------------------------- switch
+
+# WHY one page for every kind (docs/peps/0003): a light, a vacuum and an air valve read and switch the same way.
+SWITCH_PAGE = Page("Switch", (
+    Section("State", (
+        Values(title="Now", fields=(Field("on"), Field("name"), Field("header.stamp", "s", "stamp"))),
+    )),
+    # WHY generated (as SERVO's): no fields named, so every SwitchCommand field gets a control.
+    Section("Command", (CommandForm(title="Switch"),)),
+    Section("Settings", (SettingsForm(title="Settings"),)),
+))
+
 __all__ = [
     "CAMERA_HYPERSPECTRAL_PAGE", "CAN_BUS_PAGE", "CAMERA_RGBD_PAGE", "CAMERA_RGB_PAGE", "COMPUTE_PAGE", "CPU_PAGE", "DISK_PAGE", "FAN_PAGE",
-    "GPU_PAGE", "MEMORY_PAGE", "NETWORK_INTERFACE_PAGE", "SERVO_PAGE",
+    "GPU_PAGE", "MEMORY_PAGE", "NETWORK_INTERFACE_PAGE", "SERVO_PAGE", "SWITCH_PAGE",
 ]

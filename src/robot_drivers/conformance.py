@@ -35,7 +35,7 @@ from dataclasses import dataclass, fields, replace
 from typing import Any
 
 import numpy as np
-from robot_msgs.control import GripperCommand, JointCommand, ServoCommand, ServoState
+from robot_msgs.control import GripperCommand, JointCommand, ServoCommand, ServoState, SwitchCommand, SwitchState
 from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState
 from robot_msgs.std import DiagnosticRecord
 from robot_msgs.std.diagnostic_record import MODES
@@ -483,6 +483,12 @@ def _can_bus_read(part: Any, status: Any) -> None:
             f"data phase {status.data_bitrate} bit/s is slower than arbitration {status.nominal_bitrate} bit/s")
 
 
+def _switch_read(part: Any, state: SwitchState) -> None:
+    """Named for the part, `on` a bool (the stamps never going back is check_read's own rule)."""
+    assert tuple(state.name) == (part.name,), f"SwitchState names {state.name}, the part is {part.name!r}"
+    assert isinstance(state.on, bool), f"SwitchState.on is {type(state.on).__name__} {state.on!r}, not a bool"
+
+
 _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "servo": _servo_read,
     "camera/rgb": _rgb_read,
@@ -501,6 +507,8 @@ _READ_RULES: dict[str, Callable[[Any, Any], None]] = {
     "can_bus": _can_bus_read,
     "joint_model": _joint_model_read,
     "camera_model": _camera_model_read,
+    "switch/light": _switch_read,
+    "switch_model": _switch_read,
 }
 
 
@@ -537,6 +545,8 @@ def check_command(case: Case) -> None:
 def _stray_command(case: Case, part: Any) -> Any:
     if case.contract.command_type is GripperCommand:
         return {"width": 0.01}  # not a GripperCommand at all
+    if case.contract.command_type is SwitchCommand:
+        return SwitchCommand(name=(f"not_{part.name}",), on=False)
     if case.contract.command_type is JointCommand:
         return JointCommand(joint=f"not_{part.name}", mode="effort", feedforward_effort=0.0)
     return ServoCommand(name=(f"not_{part.name}",), position=np.array([0.0]))
@@ -616,12 +626,22 @@ def _camera_model_command(part: Any) -> None:
     assert frames[1].header.stamp > frames[0].header.stamp, "a command renders a new frame: its stamp moves on"
 
 
+def _switch_command(part: Any) -> None:
+    """On, off, on: each reads back as asked (the device's read back, never the last command echoed)."""
+    for wanted in (True, False, True):
+        part.command(SwitchCommand(name=(part.name,), on=wanted))
+        state = part.read()
+        assert state.on is wanted, f"commanded on={wanted}, read back on={state.on}"
+
+
 _COMMAND_RULES: dict[str, Callable[[Any], None]] = {
     "servo": _servo_command,
     "gripper": _gripper_command,
     "conveyor": _conveyor_command,
     "joint_model": _joint_model_command,
     "camera_model": _camera_model_command,
+    "switch/light": _switch_command,
+    "switch_model": _switch_command,
 }
 
 
@@ -715,6 +735,8 @@ def _sample_ports(case: ModelCase, name: str) -> tuple[Any, ...]:
         return (JointCommand(joint=name, mode="effort", feedforward_effort=0.0),)
     if case.signature.__name__ == "camera_model":
         return (CameraSettings(exposure_time=0.004), None)
+    if case.signature.__name__ == "switch_model":
+        return (SwitchCommand(name=(name,), on=False),)
     raise NotApplicable(f"no sample ports for {case.signature.__name__}")
 
 

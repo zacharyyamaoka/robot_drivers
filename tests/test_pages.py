@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from robot_msgs import Msg
 
+from robot_drivers import SWITCH_LIGHT
 from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, COMPUTE, CONTRACTS, ENCODER, SERVO, ComputerSettings, ComputerState, IdealComputer
 from robot_drivers.compute import ReaderSettings
 from robot_drivers.can_bus import CAN_BUS
@@ -43,7 +44,8 @@ from robot_drivers.page import (
     resolve,
 )
 
-PAGED = [SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS]
+PAGED = [SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS,
+         SWITCH_LIGHT]
 
 
 @pytest.mark.parametrize("contract", PAGED, ids=lambda c: c.key)

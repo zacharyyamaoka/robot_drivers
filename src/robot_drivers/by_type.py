@@ -24,6 +24,7 @@ from robot_models.interfaces.core import Contract
 from robot_drivers.encoder import ENCODER
 from robot_drivers.gripper import GRIPPER
 from robot_drivers.servo import SERVO
+from robot_drivers.switch import SWITCH_LIGHT
 
 # WHY read-only: this is the public answer to "does a driver talk to this type?"; a caller mutating it would change
 # the docs and every reader in the process.
@@ -35,6 +36,9 @@ CONTRACT_BY_TYPE: MappingProxyType[str, Contract] = MappingProxyType({
     "encoder": ENCODER,
     "gripper": GRIPPER,
     "conveyor": CONVEYOR,
+    # WHY "light" -> switch/light (docs/peps/0003): the part type is what is switched, as "depth_camera" -> camera/rgbd;
+    # a vacuum or an air valve on the same relay boards joins as "vacuum" -> switch/vacuum.
+    "light": SWITCH_LIGHT,
 })
 
 # WHY each one (PEP 0009 decisions 3-4): a marker is seen through a camera's outside; a cable carries other parts'

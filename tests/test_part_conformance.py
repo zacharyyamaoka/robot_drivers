@@ -27,6 +27,8 @@ from robot_drivers.computer_parts import CPU, COMPUTER_PARTS, DISK, FAN, GPU, ME
 from robot_drivers.ideal import IdealCpu, IdealDisk, IdealFan, IdealGpu, IdealMemory, IdealNetworkInterface
 from robot_drivers.conformance import Case, checks, run_case
 from robot_drivers.can_bus import CAN_BUS, CanBusSettings, IdealCanBus
+from robot_drivers.switch import SWITCH_LIGHT, SwitchSettings
+from robot_drivers.ideal import IdealSwitch
 
 # ---------------------------------------------------------------------------------------------------- a robot_msgs loopback
 # WHY a loopback here (robot_msgs' own test backend, tests/test_hardware_interface_channels.py, rebuilt: robot_msgs ships
@@ -100,6 +102,8 @@ CASES = [
     Case("ideal disk", DISK, lambda: IdealDisk(), refused=DISK.settings_type(sample_period=1e6)),
     Case("ideal can bus", CAN_BUS, lambda: IdealCanBus("can0"), refused=CanBusSettings(nominal_bitrate=2e6)),
     Case("ideal network interface", NETWORK_INTERFACE, lambda: IdealNetworkInterface(), refused=NETWORK_INTERFACE.settings_type(sample_period=1e6)),
+    Case("ideal switch (light)", SWITCH_LIGHT, lambda: IdealSwitch("lamps"), change=SwitchSettings(watchdog_timeout=10.0),
+         refused=SwitchSettings(watchdog_timeout=0.5)),
 ]
 _READ_ONLY = {"compute", *COMPUTER_PARTS}
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
@@ -107,10 +111,10 @@ _READ_ONLY = {"compute", *COMPUTER_PARTS}
 # only, as an encoder: no command, no identify; so is each of its parts. A CAN bus is a sensor that identifies itself by
 # its address (a query), so only identify applies of the three.
 NOT_APPLICABLE = {
-    "camera_info": {"servo", "gripper", "conveyor", "encoder", "can_bus", *_READ_ONLY},
+    "camera_info": {"servo", "gripper", "conveyor", "encoder", "can_bus", "switch", *_READ_ONLY},
     "command": {"camera", "encoder", "can_bus", *_READ_ONLY},
     "identify": {"encoder", *_READ_ONLY},
-    "encoder_zero": {"servo", "camera", "gripper", "conveyor", "can_bus", *_READ_ONLY},
+    "encoder_zero": {"servo", "camera", "gripper", "conveyor", "can_bus", "switch", *_READ_ONLY},
 }
 
 

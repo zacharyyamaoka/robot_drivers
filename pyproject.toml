@@ -14,7 +14,7 @@ requires-python = ">=3.12"
 # WHY robot-components (Zach, 2026-12-10: "robot_drivers may know about like_keras ... gets the wrapping from
 # robot_components"): robot_drivers.component puts any driver inside its type's like_keras component (D3). Imported only
 # by that module, so `import robot_drivers` never loads like_keras.
-dependencies = ["robot-models-lib>=0.9.2", "robot-msgs>=0.34.0", "numpy>=1.26", "robot-components>=0.1.0"]
+dependencies = ["robot-models-lib>=0.11.0", "robot-msgs>=0.35.0", "numpy>=1.26", "robot-components>=0.1.0"]
 
 [project.scripts]
 # The driver registry: every declared driver's D-ladder from real runs (robot_drivers.registry).
@@ -22,7 +22,7 @@ robot-drivers = "robot_drivers.registry:main"
 
 [dependency-groups]
 # WHY mujoco + pyyaml: the moved rulers run a firmware twin over a shared MuJoCo world, as robot_models' test extra did.
-dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.9.2", "pyyaml>=6"]
+dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.11.0", "pyyaml>=6"]
 # WHY pinned majors: every package's site must look the same; bump them here in the template, then `copier update`.
 docs = [
     "mkdocs>=1.6,<2",          # 2.0 drops plugins; stay on 1.x until Zensical

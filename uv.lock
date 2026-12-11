@@ -1492,7 +1492,7 @@ docs = [
 
 [[package]]
 name = "robot-models-lib"
-version = "0.10.0"
+version = "0.11.0"
 source = { editable = "/home/bam/robot_models" }
 dependencies = [
     { name = "numpy" },
@@ -1529,7 +1529,7 @@ docs = [
 
 [[package]]
 name = "robot-msgs"
-version = "0.34.0"
+version = "0.35.0"
 source = { editable = "/home/bam/robot_msgs" }
 dependencies = [
     { name = "dataclass-values" },

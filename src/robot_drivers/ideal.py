@@ -32,7 +32,7 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from robot_msgs.control import GripperCommand, ServoCommand
+from robot_msgs.control import GripperCommand, ServoCommand, SwitchCommand, SwitchSettings, SwitchState
 from robot_msgs.geometry import Pose
 from robot_msgs.sensor import Image, JointState
 from robot_msgs.std import Header
@@ -44,6 +44,7 @@ from robot_drivers import compute as _compute
 from robot_drivers import conveyor as _conveyor
 from robot_drivers import encoder as _encoder
 from robot_drivers import gripper as _gripper
+from robot_drivers import switch as _switch
 from robot_models.interfaces.base import ActuatorBase, PartBase
 from robot_drivers.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
 from robot_models.interfaces.camera_model import camera_model_part
@@ -67,6 +68,7 @@ from robot_drivers.encoder import EncoderSettings
 from robot_drivers.generic import GenericCamera, GenericServo, IdealLoop
 from robot_drivers.gripper import GripperSettings
 from robot_models.interfaces.joint_model import joint_model_part
+from robot_models.interfaces.signatures import SteppedSwitch
 from robot_models.sensors.camera import models as _camera_rungs
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 from robot_models.sensors.encoder import models as _encoder_rungs
@@ -565,8 +567,67 @@ class IdealNetworkInterface(_IdealReader):
                                      send_rate=None if first else 5e4, header=header)
 
 
+class IdealSwitch(ActuatorBase):
+    """A relay-switched load (kind "light"; docs/peps/0003) on robot_models' standard switch model (`SteppedSwitch`):
+    on and off as commanded, read back, and its dead-man watchdog. No protocol, no device.
+
+    Time: each `command()` and each `read()` is one `period_s` tick on the model; a read is a tick with no command, so
+    the watchdog counts reads the way the board counts the time since its last ON / PING. WHY a read advances the
+    clock (unlike the other ideal actuators, which advance on `command()` only): a watchdog is defined by time passing
+    with NO command, which a twin that only moves on commands could never show.
+
+    `watchdog_timeout` (s, 0 = latched) is the stored setting; a configured one is 0 or within `watchdog_range`
+    (driver_iot_relay's board: 1..600 s), else ValueError and nothing changes."""
+
+    settings_type = SwitchSettings
+    command_type = SwitchCommand
+    UTILITIES = _switch.UTILITIES
+
+    def __init__(self, name: str, kind: str = "light", *, period_s: float = 0.01, watchdog_timeout: float = 0.0,
+                 watchdog_range: tuple[float, float] = (1.0, 600.0)) -> None:
+        if kind not in _switch.SWITCH_KINDS:
+            raise ValueError(f"switch kind must be one of {_switch.SWITCH_KINDS}, got {kind!r}")
+        super().__init__(name)
+        self.kind, self.period_s, self.watchdog_range = kind, float(period_s), watchdog_range
+        self._stored = SwitchSettings(watchdog_timeout=watchdog_timeout)
+        self.model = SteppedSwitch(switching=self._stored, name=name)
+        self._state: SwitchState = self.model(None, dt_s=0.0)
+
+    def _read(self) -> SwitchState:
+        self._state = self.model(None, dt_s=self.period_s)
+        return self._state
+
+    def _command(self, command: SwitchCommand) -> None:
+        self._state = self.model(command, dt_s=self.period_s)
+
+    def _settings(self) -> SwitchSettings:
+        return SwitchSettings(watchdog_timeout=self.model.switching.watchdog_timeout)
+
+    def _apply(self, changes: dict[str, Any]) -> None:
+        timeout = float(changes["watchdog_timeout"])
+        low, high = self.watchdog_range
+        if timeout != 0.0 and not low <= timeout <= high:
+            raise ValueError(f"{self.name!r}: watchdog_timeout must be 0 (latched) or {low:g}..{high:g} s, got {timeout:g}")
+        self.model.switching = SwitchSettings(watchdog_timeout=timeout)
+
+    def _reset(self) -> None:
+        self.model = SteppedSwitch(switching=self._stored, name=self.name)
+        self._state = self.model(None, dt_s=0.0)
+
+    def _check_comms(self) -> dict[str, Any]:
+        return {**super()._check_comms(), "on": self._state.on}
+
+    def _identify(self) -> dict[str, Any]:
+        was = self._state.on
+        ticks = max(1, round(1.0 / self.period_s))
+        for _ in range(ticks):  # WHY a command every tick: the flip is its own keep-alive, so a watchdog never cuts it
+            self._command(SwitchCommand(name=(self.name,), on=not was))
+        self._command(SwitchCommand(name=(self.name,), on=was))
+        return {"flashed_s": ticks * self.period_s, "on": self._state.on}
+
+
 __all__ = [
     "IdealCamera", "IdealComputer", "IdealConveyor", "IdealCpu", "IdealDisk", "IdealEncoder", "IdealFan", "IdealGpu", "IdealGripper",
-    "IdealMemory", "IdealNetworkInterface", "IdealServo",
+    "IdealMemory", "IdealNetworkInterface", "IdealServo", "IdealSwitch",
 ]
 

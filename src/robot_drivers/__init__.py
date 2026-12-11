@@ -23,6 +23,7 @@ acceptance ladder D0-D4 (docs/peps/0001-robot-drivers-owns-the-outside.md).
 | compute | ComputerState (name, board, uptime, load_average, clock, filesystems) | none | ComputerSettings | check_comms, reset |
 | cpu / memory / gpu / fan / disk / network_interface | their *State | none | their *Settings | check_comms, reset |
 | can_bus | robot_msgs CanBusStatus | none | robot_msgs CanBusSettings | check_comms, reset, identify (address) |
+| switch (kind light) | robot_msgs SwitchState (on) | robot_msgs SwitchCommand (on/off) | robot_msgs SwitchSettings (watchdog s, 0 = latched) | check_comms, reset, identify (flash) |
 
 Every part also answers `status()`, `diagnostics()`, `utilities()`, `run(name, dry_run=False)` and `close()`.
 
@@ -68,11 +69,12 @@ from robot_drivers.conveyor import CONVEYOR, Conveyor, ConveyorSettings
 from robot_drivers.encoder import ENCODER, Encoder, EncoderSettings
 from robot_drivers.gripper import GRIPPER, Gripper, GripperSettings
 from robot_drivers.servo import SERVO, Servo, ServoSettings
+from robot_drivers.switch import SWITCH_KINDS, SWITCH_LIGHT, Switch, SwitchSettings
 
-CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS)}
+CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS, SWITCH_LIGHT)}
 """Every part outside by key: ``servo``, ``camera/rgb``, ``camera/rgbd``, ``camera/hyperspectral``, ``gripper``,
 ``conveyor``, ``encoder``, ``compute`` and the computer's own parts ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``,
-``network_interface``; ``can_bus``, a CAN adapter's bus. The inner seams (JOINT_MODEL, CAMERA_MODEL) are robot_models'
+``network_interface``; ``can_bus``, a CAN adapter's bus; ``switch/light``, a relay-switched light (docs/peps/0003). The inner seams (JOINT_MODEL, CAMERA_MODEL) are robot_models'
 ``INNER_CONTRACTS``, not here."""
 
 # isort: split
@@ -93,6 +95,7 @@ from robot_drivers.ideal import (
     IdealMemory,
     IdealNetworkInterface,
     IdealServo,
+    IdealSwitch,
 )
 from robot_drivers.adapters import (
     HardwareInterfaceCamera,
@@ -116,4 +119,5 @@ __all__ = [
     "COMPUTER_PARTS", "CPU", "MEMORY", "GPU", "FAN", "DISK", "NETWORK_INTERFACE",
     "IdealCpu", "IdealMemory", "IdealGpu", "IdealFan", "IdealDisk", "IdealNetworkInterface",
     "GenericCamera", "GenericServo",
+    "IdealSwitch", "SWITCH_KINDS", "SWITCH_LIGHT", "Switch", "SwitchSettings",
 ]
