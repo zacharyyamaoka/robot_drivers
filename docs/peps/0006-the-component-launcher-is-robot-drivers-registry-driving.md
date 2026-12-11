@@ -3,7 +3,7 @@ type: decision
 id: "0006"
 title: "The Component Launcher is robot_drivers' registry driving udev and systemd, and a driver provides one owner builder"
 package: robot-drivers
-status: proposed
+status: accepted
 date: 2026-12-11
 decided_by: Claude (Opus 5.5), on Zach's ask
 supersedes:
@@ -333,7 +333,14 @@ generic ST serial port       -> refuse  vid:pid-only claim: would open someone e
 - **Not decided here:** reading `can0` through the kernel instead of through the owner (prior-art improvement 4; needs
   the owner on SocketCAN and a rig test); a RobotDx "start owner" button (Zach: RobotDx "just needs to basically like
   attach", so none).
-- **Build order (when accepted):**
+- **Defaults taken at acceptance (2026-12-11, on Zach's standing rule "it just goes with its default particularly on these
+  things that are easy to reverse"; change any of them by editing this record):**
+  1. When a rig deployment stops, the queued plug-in owner takes the device back, so RobotDx keeps showing it.
+  2. Every owner can be replaced by a deliberate launch; a deployed cell cannot (yet) refuse replacement. Add a
+     `replaceable = false` flag (as D-Bus does) when a cell needs it.
+  3. An owner started by a plug-in never sends commands on its own; clients command through it only via the existing
+     write leases.
+- **Build order:**
   1. registry-v2 lands (the TOML matches).
   2. like_keras name ownership: lock, replace, queue, "replaced" exit (plug-in chat).
   3. `robot_drivers.launcher`: `plan()` with this table as its acceptance test, the owner runner, `launch`, `owners`,
