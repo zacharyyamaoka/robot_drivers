@@ -28,6 +28,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
+
 from robot_msgs.sensor import CameraInfo
 
 from robot_models.interfaces.core import Contract, same_value
@@ -102,7 +104,24 @@ def same_message(a: Any, b: Any) -> bool:
         return len(a) == len(b) and all(same_message(x, y) for x, y in zip(a, b, strict=True))
     if isinstance(a, dict):
         return a.keys() == b.keys() and all(same_message(a[k], b[k]) for k in a)
+    # WHY (2026-12-11, the D1 codec lane): NaN is a real message value (a moteus stop's position is NaN), so a round
+    # trip that keeps NaN where NaN went in is lossless. Only here: replay/conformance keep same_value's NaN != NaN.
+    if _all_nan(a) and _all_nan(b) and np.shape(a) == np.shape(b):
+        return True
+    if hasattr(a, "shape") or hasattr(b, "shape"):
+        try:
+            left, right = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+        except (TypeError, ValueError):
+            return same_value(a, b)
+        return left.shape == right.shape and bool(np.allclose(left, right, rtol=1e-9, atol=1e-12, equal_nan=True))
     return same_value(a, b)
+
+
+def _all_nan(value: Any) -> bool:
+    try:
+        return bool(np.all(np.isnan(np.asarray(value, dtype=float))))
+    except (TypeError, ValueError):
+        return False
 
 
 def round_trip_mismatches(codec: MessageCodec) -> list[str]:
