@@ -75,7 +75,29 @@ flowchart LR
 
 ## Update a driver
 
-Edit the driver repo (its code, its `robot-driver.toml`, or both), run the gate on it, and land:
+**Update a driver = land it on its main, then `robot-drivers deploy`.** The launcher (which starts a device's owner when
+it is plugged in, [PEP 0006](../peps/0006-the-component-launcher-is-robot-drivers-registry-driving.md)) never runs a dev
+checkout: it runs each driver's deployed commit, `~/.local/share/robot-drivers/drivers/<name>`, a detached worktree with
+its own `.venv`. `deploy` checks the driver's `origin/main` in a candidate worktree; green moves the pin, red keeps the
+previous one and prints why. Whatever branch a peer has the dev checkout on does not matter.
+
+```bash
+uv run --project /home/bam/robot_drivers robot-drivers deploy /home/bam/driver_moteus
+```
+
+```bash
+uv run --project /home/bam/robot_drivers robot-drivers deploy --list
+```
+
+Roll back by pinning an older commit through the same gate:
+`uv run --project /home/bam/robot_drivers robot-drivers deploy /home/bam/driver_moteus --sha <older sha>`.
+Running a dev checkout on purpose: `robot-drivers launch <device> --roots /home/bam` (development only).
+
+A `usb:` match must say what the launcher runs: exactly one of `part = "pkg.mod:Callable"` (the driver; the default owner
+wraps it, typed by `part_type` or the driver's only part type) or `owner = "pkg.mod:function"` (a whole like_keras
+Deployment, for a device with children such as the fdcanusb).
+
+Before landing, edit the driver repo (its code, its `robot-driver.toml`, or both), run the gate on it, and land:
 
 ```bash
 uv run --project /home/bam/robot_drivers robot-drivers check /home/bam/driver_moteus
@@ -97,5 +119,6 @@ uv run --project /home/bam/robot_drivers robot-drivers check
 | a recorded device in `tests/data/plugged/` is not claimed, claimed weakly, or claimed by another driver too | rung D-plug: it must claim exactly its own device, strongly |
 | the same ids with another vendor's strings are claimed | the strings must actually narrow the match |
 | a driver with USB matches has no recorded device | the claim was never tried on the real thing |
+| a `usb:` match declares neither or both of `part =` / `owner =`, a target that does not import and resolve to a callable in the driver's env, or a `part` with no single CONTRACTS type | the launcher must know exactly what to run, and building it must not touch the device |
 
 Each red case is a test in `tests/test_device_registry.py`.

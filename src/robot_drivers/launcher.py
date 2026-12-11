@@ -171,6 +171,27 @@ def roots() -> list[Path]:
     return [Path(item) for item in raw.split(os.pathsep) if item] if raw else [Path.home()]
 
 
+def declarations() -> list:
+    """The drivers the launcher may run: the DEPLOYED ones (robot_drivers.deploy: each a pinned commit that passed the
+    gate), or, as an explicit development opt-in, the `$ROBOT_DRIVERS_ROOTS` / `--roots` checkouts. Never the dev
+    checkouts by default: a peer may have one on any branch, and the runner executes what it reads (PEP 0006, "deploy")."""
+    from robot_drivers import deploy, registry  # noqa: PLC0415
+
+    if os.environ.get(ROOTS_ENV):
+        return registry.discover(roots())
+    repos = deploy.deployed_repos()
+    if not repos:
+        raise Refused(f"no driver is deployed under {deploy.root()}: land the driver on its main, then run "
+                      "`robot-drivers deploy` (or pass --roots to run dev checkouts on purpose)")
+    found = []
+    for repo in repos:
+        try:
+            found += registry.load(repo)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return found
+
+
 def claims_for(device, declarations) -> list[Claim]:
     """Every driver's best claim on `device` (a UsbDevice or a DeviceAddress), with what it runs."""
     from robot_drivers import devices  # noqa: PLC0415
@@ -314,17 +335,18 @@ def _marker(name: str) -> Path:
 # ---------------------------------------------------------------- the verbs
 
 
-def launch(device: str, *, replace: bool = False, timeout_s: float = READY_TIMEOUT_S) -> str:
+def launch(device: str, *, replace: bool = False, timeout_s: float = READY_TIMEOUT_S, dry_run: bool = False) -> str:
     """Attach-or-start, idempotent: the attach address of `device`'s owner, starting `lk-owner@<name>` when none runs.
-    With replace, a deliberate launch takes the name over (the old owner queues). Raises Refused with the reason."""
-    from robot_drivers import registry  # noqa: PLC0415
-
+    With replace, a deliberate launch takes the name over (the old owner queues). Raises Refused with the reason.
+    `dry_run`: decide only, start nothing, return "<action>: <why>"."""
     address, usb = resolve(device)
     name = device_name(usb or address)
     facts = seen(name, usb)
-    decided = plan(name, claims_for(usb or address, registry.discover(roots())), facts, replace=replace)
+    decided = plan(name, claims_for(usb or address, declarations()), facts, replace=replace)
     if decided.action == "refuse":
         raise Refused(decided.why)
+    if dry_run:
+        return f"{decided.action}: {decided.why}"
     if decided.action == "attach":
         return _wait_answer(name, timeout_s, why=decided.why)
     unit = unit_of(name)
@@ -358,14 +380,18 @@ def _wait_answer(name: str, timeout_s: float, *, why: str) -> str:
 
 
 def owners() -> list[dict]:
-    """Every claimed plugged device and every owner name: who owns it, or why none. Read-only (sysfs, /proc, systemd)."""
-    from robot_drivers import devices, registry  # noqa: PLC0415
+    """Every claimed plugged device and every owner name: who owns it, or why none, and each driver's deployed sha.
+    Read-only (sysfs, /proc, systemd, deployed.json)."""
+    from robot_drivers import deploy, devices  # noqa: PLC0415
 
-    declarations = registry.discover(roots())
+    try:
+        found = declarations()
+    except Refused:
+        found = []
     rows: dict[str, dict] = {}
     for folder in devices.plugged_usb(_sysfs_root()):
         usb = devices.read_usb(folder)
-        claims = claims_for(usb, declarations)
+        claims = claims_for(usb, found)
         if not claims:
             continue
         try:
@@ -387,7 +413,10 @@ def owners() -> list[dict]:
         name = bytes(instance, "ascii").decode("unicode_escape") if "\\x" in instance else instance
         rows.setdefault(name, {"name": name, "device": None, "port": None, "drivers": [], "runs": None})
         rows[name]["unit"] = {"name": unit, **state}
+    deployed = deploy.status()
+    by_driver = {d.name: Path(d.repo).name for d in found}
     for name, row in rows.items():
+        row["deployed"] = {driver: deployed.get(by_driver.get(driver, ""), {}) for driver in row["drivers"]}
         holder = lock_holder(name)
         unit = row.get("unit") or {}
         row["address"] = address_of(name)
@@ -451,7 +480,7 @@ def owner(device: str, *, replace: bool = False, queue: bool = True, execute=os.
         if marker.exists():  # a deliberate `launch --replace` asked this start to take the name over
             replace = replace or bool(json.loads(marker.read_text() or "{}").get("replace"))
             marker.unlink(missing_ok=True)
-        claims = claims_for(usb or address, registry.discover(roots()))
+        claims = claims_for(usb or address, declarations())
         decided = plan(name, claims, seen(name, usb), replace=replace)
     except (Refused, ValueError) as error:
         print(f"robot-drivers owner {device}: refused: {error}", file=sys.stderr, flush=True)
@@ -646,7 +675,7 @@ def install_rules(*, unit_dir: Path | None = None, staged: Path | None = None, p
             path.write_text(text)
         written.append(path)
     staged.parent.mkdir(parents=True, exist_ok=True)
-    staged.write_text(udev_rules(registry.discover(roots())))
+    staged.write_text(udev_rules(declarations()))
     if reload:
         _systemctl("daemon-reload")
     sudo = f"sudo install -m 0644 {shlex.quote(str(staged))} {UDEV_TARGET} && sudo udevadm control --reload"
@@ -661,6 +690,7 @@ def add_commands(sub) -> None:
     launcher = sub.add_parser("launch", help="attach-or-start a device's owner; prints its attach address (last line)")
     launcher.add_argument("device", help="a device key or name (usb:0483:5740:272813EF), a port path (1-3) or /dev node")
     launcher.add_argument("--replace", action="store_true", help="take the name over; the current owner waits in line")
+    launcher.add_argument("--dry-run", action="store_true", help="say attach / start / refuse and why; start nothing")
     lister = sub.add_parser("owners", help="every claimed device and owner name: who owns it, or why none (read-only)")
     lister.add_argument("--json", action="store_true")
     runner = sub.add_parser("owner", help="run one device's owner in the foreground (the lk-owner@ unit's command)")
@@ -668,12 +698,47 @@ def add_commands(sub) -> None:
     runner.add_argument("--replace", action="store_true")
     runner.add_argument("--no-queue", action="store_true", help="when replaced, exit 10 instead of waiting in line")
     sub.add_parser("install-rules", help="write the systemd user templates; stage the udev rules and print the sudo line")
+    deployer = sub.add_parser("deploy", help="check each driver's origin/main; green moves its pinned deployment")
+    deployer.add_argument("repos", nargs="*", type=Path, help="driver repos (default: every registered one under ~)")
+    deployer.add_argument("--sha", help="pin this commit instead of origin/main (a rollback), through the same gate")
+    deployer.add_argument("--list", action="store_true", help="each deployed driver's sha; 'update available'")
+    for parser in (launcher, lister, runner):
+        parser.add_argument("--roots", nargs="*", type=Path, default=None,
+                            help="development only: read these folders' */robot-driver.toml instead of the deployment")
 
 
 def run_command(args) -> int:
+    if getattr(args, "roots", None):
+        os.environ[ROOTS_ENV] = os.pathsep.join(str(path) for path in args.roots)
+    if args.command == "deploy":
+        from robot_drivers import deploy, registry  # noqa: PLC0415
+
+        if args.list:
+            print(deploy.status_text(deploy.status()))
+            return 0
+        if args.sha and len(args.repos) != 1:
+            print("robot-drivers deploy --sha pins one driver: name its repo", file=sys.stderr)
+            return 2
+        red = 0
+        for repo in args.repos or registry.declared_repos([Path.home()]):
+            try:
+                result = deploy.deploy(repo, sha=args.sha)
+            except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+                print(f"FAIL {Path(repo).name}: {error}")
+                red += 1
+                continue
+            if result.deployed:
+                moved = "unchanged" if result.previous == result.sha else f"from {(result.previous or 'nothing')[:9]}"
+                print(f"DEPLOYED {result.name} {result.sha[:9]} ({moved})")
+            else:
+                red += 1
+                print(f"KEPT {result.name} {(result.previous or 'nothing deployed')[:9]}: {result.sha[:9]} is red")
+                for problem in result.problems:
+                    print(f"  - {problem}")
+        return 1 if red else 0
     if args.command == "launch":
         try:
-            print(launch(args.device, replace=args.replace), flush=True)
+            print(launch(args.device, replace=args.replace, dry_run=args.dry_run), flush=True)
             return 0
         except (Refused, ValueError) as error:
             print(f"robot-drivers launch {args.device}: refused: {error}", file=sys.stderr)
@@ -713,7 +778,7 @@ def main(argv: list[str] | None = None) -> int:
     return run_command(args)
 
 
-__all__ = ["EXIT_REFUSED", "EXIT_REPLACED", "Claim", "Plan", "Refused", "Seen", "claims_for", "device_name",
+__all__ = ["EXIT_REFUSED", "EXIT_REPLACED", "Claim", "Plan", "Refused", "Seen", "claims_for", "declarations", "device_name",
            "install_rules", "launch", "owner", "owners", "part_deployment", "plan", "resolve", "serve", "udev_rules",
            "unit_files", "unit_of"]
 

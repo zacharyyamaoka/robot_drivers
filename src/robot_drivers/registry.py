@@ -691,10 +691,12 @@ def add(repo: Path, spec: str, *, sysfs_root: str | Path = "/", driver: str | No
         f" with its {' + '.join(strings)} string{'s' if len(strings) > 1 else ''}" if strings else "")
 
 
-def match_rows(specs: list[str], *, sysfs_root: str | Path = "/", roots: list[Path] | None = None) -> list[dict]:
+def match_rows(specs: list[str], *, sysfs_root: str | Path = "/", roots: list[Path] | None = None,
+               declarations: list[Declaration] | None = None) -> list[dict]:
     """Which registered driver claims each device (`specs`: ports, /dev nodes, interfaces or recorded folders; none = every
     USB device plugged in now), and how strongly. Read-only: sysfs files and robot-driver.toml files."""
-    declarations = discover(roots if roots is not None else [Path.home()])
+    if declarations is None:
+        declarations = discover(roots if roots is not None else [Path.home()])
     folders = []
     for spec in specs or []:
         if Path(spec).is_dir() and devices.is_usb_device(Path(spec)):
@@ -771,7 +773,9 @@ def main(argv: list[str] | None = None) -> int:
     adder.add_argument("--sysfs-root", type=Path, default=Path("/"), help=argparse.SUPPRESS)
     matcher = sub.add_parser("match", help="which driver claims each plugged device, and how strongly (read-only)")
     matcher.add_argument("devices", nargs="*", help="ports, /dev nodes, interfaces or recorded folders (default: all USB)")
-    matcher.add_argument("--roots", nargs="*", type=Path, default=[Path.home()], help=roots_help)
+    matcher.add_argument("--roots", nargs="*", type=Path, default=None,
+                         help="folders whose */robot-driver.toml are read (default: the deployed drivers, "
+                              "robot-drivers deploy; ~ when none is deployed)")
     matcher.add_argument("--json", action="store_true")
     matcher.add_argument("--sysfs-root", type=Path, default=Path("/"), help=argparse.SUPPRESS)
     contracts = sub.add_parser("contracts", help="the contract catalog robot_drivers/contracts.json: --check or --write")
@@ -783,7 +787,7 @@ def main(argv: list[str] | None = None) -> int:
 
     launcher.add_commands(sub)  # PEP 0006: launch, owners, owner, install-rules
     args = parser.parse_args(argv)
-    if args.command in ("launch", "owners", "owner", "install-rules"):
+    if args.command in ("launch", "owners", "owner", "install-rules", "deploy"):
         return launcher.run_command(args)
     if args.command == "contracts":
         from robot_drivers import catalog  # noqa: PLC0415
@@ -830,7 +834,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "match":
         try:
-            rows = match_rows(args.devices, sysfs_root=args.sysfs_root, roots=args.roots)
+            declarations = None
+            if args.roots is None:  # WHY the deployment by default (PEP 0006 "deploy"): what the launcher would run
+                from robot_drivers import launcher  # noqa: PLC0415
+
+                try:
+                    declarations = launcher.declarations()
+                except launcher.Refused as refused:
+                    print(f"robot-drivers match: {refused}; reading the dev checkouts under ~", file=sys.stderr)
+            rows = match_rows(args.devices, sysfs_root=args.sysfs_root, roots=args.roots, declarations=declarations)
         except ValueError as error:
             print(f"robot-drivers match: {error}", file=sys.stderr)
             return 1

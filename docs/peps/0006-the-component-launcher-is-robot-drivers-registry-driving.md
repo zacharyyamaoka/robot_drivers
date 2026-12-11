@@ -422,3 +422,23 @@ Zach, on the first draft's one-builder-per-driver rule:
    install-rules` prints the one `sudo install ... && sudo udevadm control --reload` line for Zach, then a replug (or
    `robot-drivers launch`) starts the owner. The rig was off on 2026-12-11.
 
+### 2026-12-11 · The launcher runs deployed drivers, never dev checkouts (`robot-drivers deploy`)
+
+Found live by the CANFD session: `robot-drivers launch usb:1209:2323:272813EF` refused with "driver_moteus declares no
+part = or owner =", because the registry read `/home/bam/driver_moteus`'s working tree, which a peer had on another
+branch. A dev checkout is not a safe thing to launch from: peers switch branches, and the runner executes what it reads.
+
+- `robot-drivers deploy [<repo>...] [--sha <sha>]`: per driver, `git fetch`, then `robot-drivers check` on origin/main
+  (or `--sha`) in a detached candidate worktree; green -> `~/.local/share/robot-drivers/drivers/<name>` (a detached
+  worktree of that repo at that sha, its own `.venv` from `uv sync --frozen`) and `deployed.json` records name -> sha;
+  red -> the previous deployment stays, and why is printed. That is the update gate. Rollback = `deploy <repo> --sha
+  <old>`. **Update a driver = land on main -> `robot-drivers deploy`** (how-to "Add a new device, update a driver").
+- `launch`, `owner`, `owners`, `install-rules` and the units read only the deployment (`launcher.declarations()`);
+  nothing deployed -> they refuse and say "run robot-drivers deploy". `match` reads it too, and falls back to `~` with a
+  note when nothing is deployed. `--roots` (or `$ROBOT_DRIVERS_ROOTS`) is the explicit development opt-in.
+- `owners --json` carries each driver's deployed sha and `update_available` (origin/main, as last fetched, is not the
+  pin); `deploy --list` prints the same.
+- `launch --dry-run` says attach / start / refuse and why, and starts nothing.
+- Still from a checkout: robot_drivers itself (the unit's `ExecStart` is `~/robot_drivers/.venv`) and the like_keras /
+  robot_components source trees it puts first on the owner's `PYTHONPATH`. Pinning those is the next step if they bite.
+
