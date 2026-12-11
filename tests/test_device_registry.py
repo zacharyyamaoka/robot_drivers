@@ -1,5 +1,5 @@
 """The device registry is a gate: `robot-drivers check` is red on every kind of wrong declaration and green only on a
-driver that claims its own plugged device strongly and refuses a same-ids stranger (docs/peps/0004).
+driver that claims its own plugged device strongly and refuses a same-ids stranger (docs/peps/0005).
 
 Each red case below is a mutation of one good driver repo: the gate must go red on it, with its reason. Nothing here opens
 a device; the "plugged" devices are sysfs attribute files in a folder.
@@ -69,8 +69,8 @@ def red(repo: Path, roots: list[Path], discovery=lambda repo: AGREEING) -> list[
 # ----- the static declaration: robot-driver.toml schema 2 ---------------------------------------------------------------
 def test_schema_2_declares_matches_and_schema_1_still_loads_claiming_nothing(tmp_path):
     make_repo(tmp_path)
-    make_repo(tmp_path, "driver_old", toml=GOOD_TOML.replace("robot-driver/2", "robot-driver/1").split("[[driver.match]]")[0],
-              plugged={})
+    old = GOOD_TOML.replace("robot-driver/2", "robot-driver/1").replace("driver_fake", "driver_old").split("[[driver.match]]")[0]
+    make_repo(tmp_path, "driver_old", toml=old, plugged={})
     found = {d.name: d for d in discover([tmp_path])}
     assert [m.key for m in found["driver_fake"].matches] == ["usb:1209:2323", "can:pi3hat:1"]
     assert found["driver_fake"].matches[0] == devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb")
@@ -280,12 +280,12 @@ def test_match_reads_a_recorded_device_folder_too(tmp_path, capsys):
 
 
 def test_check_exits_non_zero_on_red_and_zero_on_green(tmp_path, monkeypatch, capsys):
-    good = make_repo(tmp_path)
-    bad = make_repo(tmp_path, "driver_bad", toml=GOOD_TOML.replace("driver_fake", "driver_bad").replace(
+    good = make_repo(tmp_path / "a")
+    bad = make_repo(tmp_path / "b", "driver_bad", toml=GOOD_TOML.replace("driver_fake", "driver_bad").replace(
         'manufacturer = "mjbots"\nproduct = "fdcanusb"\n', ""), plugged={})
     monkeypatch.setattr(registry, "read_discovery", lambda repo: None)
-    assert main(["check", str(good), "--roots", str(tmp_path)]) == 0
-    assert main(["check", str(bad), "--roots", str(tmp_path)]) == 1
+    assert main(["check", str(good), "--roots", str(tmp_path / "a")]) == 0
+    assert main(["check", str(bad), "--roots", str(tmp_path / "b")]) == 1
     assert "FAIL" in capsys.readouterr().out
 
 
@@ -333,3 +333,26 @@ def test_the_d_plug_cell_is_the_replay(tmp_path):
     assert cell.status == "fail" and any("stranger-1-9" in reason for reason in cell.reasons)
     software = registry.Declaration(registry.ROOT, "ideal servo", ("servo",), "tests/test_stock_driver_ladder.py::TestIdealServo")
     assert registry.plug_cell(software, roots=[tmp_path]).status == "not declared"
+
+
+# ----- [[driver.utility]]: reserved in schema 2, shape-checked when present -------------------------------------------
+UTILITY = '\n[[driver.utility]]\nname = "identify"\nneeds_owner = false\ndescription = "wiggle the servo"\n'
+
+
+def test_a_utility_list_is_optional_and_loads(tmp_path):
+    make_repo(tmp_path, toml=GOOD_TOML.replace("[[driver.match]]", UTILITY + "\n[[driver.match]]", 1))
+    declaration = next(iter(discover([tmp_path])))
+    assert declaration.utilities == (devices.Utility("identify", needs_owner=False, description="wiggle the servo"),)
+    assert red(make_repo(tmp_path / "plain"), [tmp_path / "plain"]) == []  # absent is fine
+
+
+@pytest.mark.parametrize("bad", ['\n[[driver.utility]]\nneeds_owner = false\n', '\n[[driver.utility]]\nname = "x"\nneeds_owner = "no"\n',
+                                 '\n[[driver.utility]]\nname = "x"\nowner = true\n'])
+def test_a_misshapen_utility_is_red(tmp_path, bad):
+    repo = make_repo(tmp_path, toml=GOOD_TOML.replace("[[driver.match]]", bad + "\n[[driver.match]]", 1))
+    assert any("utility" in problem for problem in red(repo, [tmp_path])), red(repo, [tmp_path])
+
+
+def test_needs_owner_defaults_to_true(tmp_path):
+    make_repo(tmp_path, toml=GOOD_TOML.replace("[[driver.match]]", '\n[[driver.utility]]\nname = "reset"\n\n[[driver.match]]', 1))
+    assert next(iter(discover([tmp_path]))).utilities == (devices.Utility("reset"),)
