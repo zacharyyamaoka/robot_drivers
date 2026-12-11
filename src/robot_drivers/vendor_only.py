@@ -67,9 +67,15 @@ def nodes(folder: Path, sysfs_root: str | Path = "/") -> dict[str, str]:
 
 
 def all_nodes(folder: Path) -> list[str]:
-    """Every /dev node of the device (tty, video, hidraw): what an owner may hold."""
-    names = [path.name for kind in ("tty", "video4linux", "hidraw") for path in Path(folder).glob(f"*/{kind}/*")]
-    return [f"/dev/{name}" for name in sorted(set(names))]
+    """Every /dev node of the device (tty, video, hidraw, and its usbfs node /dev/bus/usb/BBB/DDD, which libusb SDKs such
+    as librealsense open): what an owner may hold."""
+    folder = Path(folder)
+    names = [path.name for kind in ("tty", "video4linux", "hidraw") for path in folder.glob(f"*/{kind}/*")]
+    found = [f"/dev/{name}" for name in sorted(set(names))]
+    busnum, devnum = (folder / "busnum"), (folder / "devnum")
+    if busnum.is_file() and devnum.is_file():
+        found.append(f"/dev/bus/usb/{int(busnum.read_text()):03d}/{int(devnum.read_text()):03d}")
+    return found
 
 
 def open_holders(device_nodes: list[str]) -> dict[str, list[int]]:

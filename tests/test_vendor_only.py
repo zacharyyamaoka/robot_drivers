@@ -145,3 +145,11 @@ def test_check_names_a_vendor_only_table_it_does_not_understand(tmp_path):
     declarations, problems = strict_load(path)
     assert any("scrpit" in problem for problem in problems), problems
     assert any("missing.py" in problem for problem in problems), problems
+
+
+def test_an_owner_holding_the_usbfs_node_counts_as_holding_the_device(tmp_path):
+    folder = tmp_path / "6-2"
+    (folder / "6-2:1.0" / "video4linux" / "video2").mkdir(parents=True)
+    (folder / "busnum").write_text("6\n")
+    (folder / "devnum").write_text("2\n")
+    assert vendor_only.all_nodes(folder) == ["/dev/video2", "/dev/bus/usb/006/002"]  # librealsense opens the usbfs node
