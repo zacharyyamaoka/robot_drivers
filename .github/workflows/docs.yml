@@ -39,6 +39,10 @@ jobs:
         run: |
           uv venv --python 3.13 .ci-venv
           uv pip install --python .ci-venv --no-sources --group dev --group docs $GIT_DEPS .
+      # WHY a hard gate (no `|| echo`): RobotDx reads robot_drivers/contracts.json instead of importing robot_drivers
+      # (docs/peps/0007); a stale catalog ships stale device pages in the wheel.
+      - name: Contract catalog
+        run: .ci-venv/bin/robot-drivers contracts --check
       - name: Tests
         run: .ci-venv/bin/python -m pytest -q tests || echo "pytest exited $?"
       - name: Docs

@@ -73,7 +73,8 @@ def test_schema_2_declares_matches_and_schema_1_still_loads_claiming_nothing(tmp
     make_repo(tmp_path, "driver_old", toml=old, plugged={})
     found = {d.name: d for d in discover([tmp_path])}
     assert [m.key for m in found["driver_fake"].matches] == ["usb:1209:2323", "can:pi3hat:1"]
-    assert found["driver_fake"].matches[0] == devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb")
+    assert found["driver_fake"].matches[0] == devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb",
+                                                             contract="servo")
     assert found["driver_old"].matches == ()
 
 
@@ -236,7 +237,8 @@ def test_add_from_device_writes_a_match_and_records_the_device(tmp_path, spec, c
     out = capsys.readouterr().out
     assert '+key = "usb:1209:2323"' in out and '+manufacturer = "mjbots"' in out and '+product = "fdcanusb"' in out
     declaration = next(d for d in discover([tmp_path / "home"]) if d.name == "driver_fake")
-    assert declaration.matches == (devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb"),)
+    assert declaration.matches == (devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb",
+                                                             contract="servo"),)
     assert 'schema = "robot-driver/2"' in (repo / "robot-driver.toml").read_text()
     recorded = repo / "tests" / "data" / "plugged" / "fdcanusb-1-3"
     assert (recorded / "idVendor").read_text().strip() == "1209" and not (recorded / "remove").exists()
@@ -355,8 +357,8 @@ def test_a_utility_list_is_optional_and_loads(tmp_path):
 
 
 @pytest.mark.parametrize("bad", [
-    UTILITY.replace('name = "identify"\n', ""),                       # no name
-    UTILITY.replace('title = "Identify"\n', ""),                      # no title
+    UTILITY.replace('name = "wiggle_all"\n', ""),                     # no name
+    UTILITY.replace('title = "Wiggle all"\n', ""),                    # no title
     UTILITY.replace('"moves"', '"explodes"'),                          # side_effect outside robot_models' SIDE_EFFECTS
     UTILITY.replace("needs_owner = false", 'needs_owner = "no"'),      # needs_owner not a bool
     UTILITY.replace('summary = "Wiggle the servo"', "summary = 3"),    # summary not a str

@@ -7,6 +7,7 @@
         for panel in section.panels:
             print(section.title, type(panel).__name__, panel.title, panel.side_effect)
     page_problems(SERVO)                             # [] : every field the page names exists on SERVO's types
+    page_json(SERVO.page, SERVO)                     # the page as JSON ("contract-page/0"), what every viewer draws
 
 WHY data and not drawing (Zach, 2026-12-10: "describe the page, don't draw it"): robot_models stays numpy-only, so it
 holds no UI library, no Rerun, no web code. Each viewer (RobotDx's web page, a Rerun blueprint, a Foxglove layout) turns
@@ -45,8 +46,10 @@ Units are the stored value's unit (SI, plus robot_msgs' conventions: degC, %). A
 from __future__ import annotations
 
 import dataclasses
+import math
 import types
 import typing
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -387,7 +390,99 @@ def check_page(contract: Contract, page: Page | None = None) -> None:
         raise ValueError("page does not fit its contract:\n- " + "\n- ".join(problems))
 
 
+# ---------------------------------------------------------------------------------------------------- the page as JSON
+# WHY here, the single encoder (2026-12-11, RobotDx device pages): moved from driver_computer/pages.py (2047ce7), which
+# proposed it ("move page_json and plain beside page_problems, so every driver and viewer shares one encoding"). The
+# catalog (robot_drivers.catalog -> contracts.json) is built with it, so RobotDx draws a page before any owner runs with
+# exactly the JSON a running driver sends. tests/test_catalog.py pins it equal to driver_computer's copy.
+#
+# The JSON (``"contract-page/0"``): a page is ``{"schema", "title", "sections": [{"title", "panels": [...]}]}``; a panel is
+# ``{"kind", "title", "source", "side_effect", ...}`` with ``kind`` one of values, plot, stream, link, settings_form,
+# command_form, custom, and its own fields (``fields: [{"path", "unit", "label"}]``, ``field``, ``show``, ``to``,
+# ``plugin``). A form with no fields named lists every field of its type, marked ``"generated": true`` (Zach, 2026-12-10:
+# "the Command tab is generated from the contract's command type").
+
+PAGE_SCHEMA = "contract-page/0"
+KINDS = {Values: "values", Plot: "plot", Stream: "stream", Link: "link", SettingsForm: "settings_form",
+         CommandForm: "command_form", Custom: "custom"}
+PAYLOAD_ELEMENTS = 4096
+"""An array longer than this is a payload (an image, a cube), not a value a page shows: its shape and type stand in."""
+
+
+def plain(value: Any) -> Any:
+    """A robot_msgs message (or any value in one) as plain JSON: dataclass fields to a dict, arrays and tuples to lists,
+    numpy scalars to numbers, NaN and inf to None, a payload array (> PAYLOAD_ELEMENTS) to ``{"shape", "dtype"}``."""
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {spec.name: plain(getattr(value, spec.name)) for spec in dataclasses.fields(value)}
+    if isinstance(value, np.ndarray):
+        if value.size > PAYLOAD_ELEMENTS:
+            return {"shape": list(value.shape), "dtype": value.dtype.str}
+        return [plain(item) for item in value.tolist()] if value.ndim else plain(value.item())
+    if isinstance(value, (bytes, bytearray)):
+        return {"bytes": len(value)}
+    if isinstance(value, (list, tuple)):
+        return [plain(item) for item in value]
+    if isinstance(value, Mapping):
+        return {str(key): plain(item) for key, item in value.items()}
+    if isinstance(value, np.generic):
+        return plain(value.item())
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    return value
+
+
+def _type_name(annotation: Any) -> str:
+    """A field's type as a form needs it: float, int, bool, str, array, a message's name, or a tuple of one."""
+    origin = typing.get_origin(annotation)
+    args = [arg for arg in typing.get_args(annotation) if arg is not type(None)]
+    if origin in (typing.Union, types.UnionType) and len(args) == 1:
+        return _type_name(args[0])
+    if origin is tuple:
+        return f"tuple[{_type_name(args[0])}]" if args else "tuple"
+    if annotation is np.ndarray:
+        return "array"
+    return getattr(annotation, "__name__", str(annotation))
+
+
+def type_fields(kind: type | None) -> list[dict]:
+    """Every field of a message type as a form row (``header`` left out: a stamp is not something a person sets)."""
+    if kind is None or not dataclasses.is_dataclass(kind):
+        return []
+    hints = typing.get_type_hints(kind)
+    return [{"path": spec.name, "unit": "", "label": spec.name.replace("_", " "), "type": _type_name(hints[spec.name])}
+            for spec in dataclasses.fields(kind) if spec.name != "header"]
+
+
+def panel_json(panel: Panel, sources: dict[str, type | None] | None = None) -> dict:
+    """One panel as JSON. ``sources`` (the contract's message types by source) lets a form with no fields named list its
+    type's."""
+    out: dict[str, Any] = {"kind": KINDS[type(panel)], "title": panel.title, "source": panel.source,
+                           "side_effect": panel.side_effect}
+    if isinstance(panel, (Values, Plot, SettingsForm, CommandForm)):
+        out["fields"] = [{"path": item.path, "unit": item.unit, "label": item.label} for item in panel.fields]
+        if isinstance(panel, (SettingsForm, CommandForm)) and not panel.fields:
+            out["fields"] = type_fields((sources or {}).get(panel.source))
+            out["generated"] = True
+    if isinstance(panel, Stream):
+        out.update(field=panel.field, show=panel.show)
+    if isinstance(panel, Link):
+        out.update(field=panel.field, to=panel.to)
+    if isinstance(panel, Custom):
+        out["plugin"] = panel.plugin
+    return out
+
+
+def page_json(page: Page, contract: Contract | None = None, *, sources: dict[str, type | None] | None = None) -> dict:
+    """A page as JSON (``contract-page/0``); with ``contract``, forms with no fields named list their type's fields."""
+    if sources is None:
+        sources = _sources(contract) if contract is not None else {}
+    return {"schema": PAGE_SCHEMA, "title": page.title,
+            "sections": [{"title": section.title, "panels": [panel_json(panel, sources) for panel in section.panels]}
+                         for section in page.sections]}
+
+
 __all__ = [
-    "CommandForm", "Custom", "Field", "LINK_TARGETS", "Link", "Page", "Panel", "Plot", "SOURCES",
-    "STREAM_SHOWS", "Section", "SettingsForm", "Stream", "Values", "check_page", "page_problems", "resolve",
+    "CommandForm", "Custom", "Field", "KINDS", "LINK_TARGETS", "Link", "PAGE_SCHEMA", "PAYLOAD_ELEMENTS", "Page", "Panel",
+    "Plot", "SOURCES", "STREAM_SHOWS", "Section", "SettingsForm", "Stream", "Values", "check_page", "page_json",
+    "page_problems", "panel_json", "plain", "resolve", "type_fields",
 ]

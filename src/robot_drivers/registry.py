@@ -6,6 +6,7 @@
     robot-drivers check [<repo> ...]     # THE GATE: red (exit 1) on any wrong declaration; no repo = every driver
     robot-drivers add <repo> --from-device 1-3   # read a plugged device (sysfs only), write its [[driver.match]]
     robot-drivers match [<device> ...]   # which driver claims each plugged device, and how strongly
+    robot-drivers contracts --check      # the contract catalog (robot_drivers/contracts.json) equals the code; --write
 
 Each driver declares itself in ITS OWN repo, in `robot-driver.toml` (schema `robot-driver/2`; `robot-driver/1` still
 loads and claims no device):
@@ -21,13 +22,18 @@ loads and claims no device):
     [[driver.match]]                       # one per device pattern it claims (robot_drivers.devices)
     key = "usb:0483:5740"                  # a robot_msgs address_key pattern: usb: / can: / eth: / net: / host: ...
     product = "fdcanusb"                   # USB: the manufacturer / product string it must carry (one is required)
+    contract = "can_bus"                   # the CONTRACTS key of the row it claims (default: the one part type)
+    children = ["servo", "conveyor"]       # CONTRACTS keys an owner finds behind it (a scan); RobotDx notes them
 
-    [[driver.utility]]                     # reserved, optional: robot_models' Utility (name, title, summary,
-    name = "identify"                      # side_effect) + needs_owner; false = RobotDx may run it before attaching to
-    title = "Identify"                     # the device's owner. Type-checked only.
-    summary = "Wiggle the servo"
-    side_effect = "moves"
-    needs_owner = false
+    [[driver.utility]]                     # optional, a driver's OWN utilities (never check_comms / reset / identify:
+    name = "update_firmware"               # those come from the contract): robot_models' Utility fields, plus
+    title = "Update firmware"
+    summary = "flash the latest stable firmware (config backed up and restored)"
+    side_effect = "changes"
+    needs_owner = false                    # false = RobotDx may run it before attaching to the device's owner
+    exclusive = true                       # the device must have NO owner (a flash); needs needs_owner = false
+    contract = "servo"                     # the node it targets (default: the match's contract)
+    module = "driver_moteus.ownerless"     # needs_owner = false: `python -I -m <module> --device <name> --utility <u>`
 
 The match list is static data, like a udev rule or Home Assistant's manifest.json: matching a plugged device never
 imports a driver (RobotDx reads these files with tomllib). `check` keeps it honest (docs/peps/0005).
@@ -119,13 +125,23 @@ def declared_repos(roots: list[Path]) -> list[Path]:
             if not (path.parent / ".git").is_file()]
 
 
+def _match(item: dict, part_types) -> Match:
+    """One ``[[driver.match]]`` table as a Match; ``contract`` defaults to the driver's part type when it has exactly one."""
+    types = list(part_types) if isinstance(part_types, (list, tuple)) else []
+    contract = item.get("contract", types[0] if len(types) == 1 else None)
+    children = item.get("children", [])
+    return Match(str(item["key"]), manufacturer=item.get("manufacturer"), product=item.get("product"),
+                 contract=contract if isinstance(contract, str) else None,
+                 children=tuple(str(child) for child in children) if isinstance(children, list) else ())
+
+
 def load(repo: Path) -> list[Declaration]:
     """The `[[driver]]` entries of one repo's robot-driver.toml, read leniently (`check` is the strict reader)."""
     data = tomllib.loads((Path(repo) / DECLARATION).read_text(encoding="utf-8"))
     schema = str(data.get("schema", "robot-driver/1"))
     found = []
     for entry in data.get("driver", []):
-        matches = tuple(Match(str(item["key"]), manufacturer=item.get("manufacturer"), product=item.get("product"))
+        matches = tuple(_match(item, entry.get("part_types"))
                         for item in entry.get("match", []) if isinstance(item, dict) and "key" in item)
         found.append(Declaration(repo=Path(repo), name=entry["name"], part_types=tuple(entry["part_types"]),
                                  rulers=entry["rulers"], backend=entry.get("backend", "twin"),
@@ -136,7 +152,9 @@ def load(repo: Path) -> list[Declaration]:
 
 def _utilities(entry: dict) -> tuple[Utility, ...]:
     raw = entry.get("utility", [])
-    return tuple(Utility(item["name"], item["title"], item["summary"], item["side_effect"], needs_owner=item.get("needs_owner", True))
+    return tuple(Utility(item["name"], item["title"], item["summary"], item["side_effect"],
+                         needs_owner=item.get("needs_owner", True), exclusive=item.get("exclusive", False),
+                         contract=item.get("contract"), module=item.get("module"))
                  for item in (raw if isinstance(raw, list) else [raw]) if not devices.utility_problems(item))
 
 
@@ -300,6 +318,7 @@ class CheckResult:
 
 def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
     """The declarations of `repo` and every schema problem of its robot-driver.toml ([] problems = valid)."""
+    from robot_drivers import CONTRACTS  # noqa: PLC0415
     path = Path(repo) / DECLARATION
     if not path.is_file():
         return [], [f"no {DECLARATION} in {repo}: a driver registers by declaring itself there (docs/how-to/add-a-device.md)"]
@@ -336,12 +355,22 @@ def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
             if extra:
                 problems.append(f"{where}: match {item['key']!r} has unknown field(s) {extra} "
                                 f"(known: {list(devices.MATCH_FIELDS)})")
-            match = Match(str(item["key"]), manufacturer=item.get("manufacturer"), product=item.get("product"))
+            match = _match(item, entry.get("part_types"))
             problems += [f"{where}: {problem}" for problem in devices.problems_of(match)]
+            problems += [f"{where}: {problem}" for problem in devices.match_problems(item, CONTRACTS)]
             matches.append(match)
+        # WHY: a utility targets a node this driver's rows show (a match's contract or one of its children); any other
+        # key is a utility RobotDx would never offer.
+        nodes = {key for m in matches for key in (m.contract, *m.children) if key}
         raw_utilities = entry.get("utility", [])
         for item in raw_utilities if isinstance(raw_utilities, list) else [raw_utilities]:
-            problems += [f"{where}: {problem}" for problem in devices.utility_problems(item)]
+            found = devices.utility_problems(item)
+            problems += [f"{where}: {problem}" for problem in found]
+            target = item.get("contract") if isinstance(item, dict) else None
+            if not found and target is not None and target not in nodes:
+                known = "a robot_drivers contract" if target in CONTRACTS else f"not a robot_drivers contract ({sorted(CONTRACTS)})"
+                problems.append(f"{where}: utility {item['name']!r}: contract {target!r} is {known}, but no match of "
+                                f"this driver claims it or names it in children ({sorted(nodes)})")
         declaration = Declaration(repo=Path(repo), name=entry["name"], part_types=tuple(entry["part_types"]),
                                   rulers=entry["rulers"], backend=entry.get("backend", "twin"),
                                   rungs=dict(entry.get("rungs", {})), matches=tuple(matches), schema=str(schema),
@@ -375,6 +404,33 @@ def probe_discovery(python: list[str], package: str, *, extra_path: list[Path] =
     if done.returncode != 0:
         raise RuntimeError((done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1])
     return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def probe_modules(python: list[str], modules: list[str], *, extra_path: list[Path] = (), cwd: Path | None = None,
+                  timeout_s: float = 300) -> dict[str, str]:
+    """``{module: "<ExceptionType>: <message>"}`` for each of ``modules`` that does not import under ``python`` (a command
+    prefix running the driver's own interpreter, isolated with -I); {} = all import."""
+    script = ("import importlib, json, sys\n"
+              "sys.path[:0] = json.loads(sys.argv[1])\n"
+              "failed = {}\n"
+              "for name in json.loads(sys.argv[2]):\n"
+              "    try:\n"
+              "        importlib.import_module(name)\n"
+              "    except BaseException as error:\n"
+              "        failed[name] = f'{type(error).__name__}: {error}'\n"
+              "print(json.dumps(failed))\n")
+    command = [*python, "-I", "-c", script, json.dumps([str(path) for path in extra_path]), json.dumps(list(modules))]
+    done = subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, timeout=timeout_s)
+    if done.returncode != 0 or not done.stdout.strip():
+        raise RuntimeError((done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1])
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def read_modules(repo: Path, modules: list[str]) -> dict[str, str]:
+    """Which owner-free utility modules do not import in the driver's env, behind the no-device sandbox (as the rulers run).
+    WHY the sandbox: a vendor-tool module may open a device at import; the gate must never touch hardware."""
+    return probe_modules([*NO_DEVICE, "uv", "run", "--project", str(repo), "--frozen", "python"], modules, cwd=repo)
 
 
 def read_discovery(repo: Path) -> dict | None:
@@ -460,8 +516,9 @@ def plug_replay(repo: Path, declarations: list[Declaration], roots: list[Path]) 
     return results, problems
 
 
-def check(repo: Path, *, roots: list[Path] | None = None, discovery=None) -> CheckResult:
-    """The gate for one driver repo: schema, USB strings, agreement with its discovery.MATCHES, and the plug-in replay."""
+def check(repo: Path, *, roots: list[Path] | None = None, discovery=None, modules=None) -> CheckResult:
+    """The gate for one driver repo: schema, USB strings, match contracts, owner-free utility modules importing in the
+    driver's env, agreement with its discovery.MATCHES, and the plug-in replay."""
     repo = Path(repo)
     result = CheckResult(repo)
     declarations, problems = strict_load(repo)
@@ -480,6 +537,14 @@ def check(repo: Path, *, roots: list[Path] | None = None, discovery=None) -> Che
         disagree = agreement(declared, found)
         result.discovery = "disagrees" if disagree else "agrees"
         result.problems += disagree
+    wanted = sorted({u.module for d in declarations for u in d.utilities if u.module and not u.needs_owner})
+    if wanted:
+        try:
+            failed = (modules or read_modules)(repo, wanted)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            failed = {name: f"could not run the import check in the driver's env: {error}" for name in wanted}
+        result.problems += [f"owner-free utility module {name!r} does not import in the driver's env: {why}"
+                            for name, why in sorted(failed.items())]
     result.plugged, plug_problems = plug_replay(repo, declarations, roots if roots is not None else [Path.home()])
     result.problems += plug_problems
     return result
@@ -658,7 +723,23 @@ def main(argv: list[str] | None = None) -> int:
     matcher.add_argument("--roots", nargs="*", type=Path, default=[Path.home()], help=roots_help)
     matcher.add_argument("--json", action="store_true")
     matcher.add_argument("--sysfs-root", type=Path, default=Path("/"), help=argparse.SUPPRESS)
+    contracts = sub.add_parser("contracts", help="the contract catalog robot_drivers/contracts.json: --check or --write")
+    mode = contracts.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--check", action="store_true", help="exit 1 when the committed catalog does not equal the code")
+    mode.add_argument("--write", action="store_true", help="regenerate it from robot_drivers.CONTRACTS")
+    contracts.add_argument("--path", type=Path, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.command == "contracts":
+        from robot_drivers import catalog  # noqa: PLC0415
+
+        path = args.path or catalog.PATH
+        if args.write:
+            changed = catalog.write(path)
+            print(f"{'wrote' if changed else 'unchanged'} {path}")
+            return 0
+        problems = catalog.check(path)
+        print("\n".join(problems) if problems else f"PASS {path} equals the contracts in code")
+        return 1 if problems else 0
     if args.command == "check":
         repos = args.repos or declared_repos(args.roots)
         results = [check(repo, roots=args.roots) for repo in repos]
@@ -672,7 +753,13 @@ def main(argv: list[str] | None = None) -> int:
                 for problem in result.problems:
                     print(f"  - {problem}")
             print(f"\n{sum(r.ok for r in results)}/{len(results)} driver repos pass the gate")
-        return 0 if results and all(r.ok for r in results) else 1
+        # WHY in the gate: RobotDx reads this file instead of importing robot_drivers; a stale one shows stale pages.
+        from robot_drivers import catalog  # noqa: PLC0415
+
+        stale = catalog.check()
+        for problem in stale:
+            print(f"FAIL {problem}")
+        return 0 if results and all(r.ok for r in results) and not stale else 1
     if args.command == "add":
         try:
             diff, written, message = add(args.repo, args.from_device, sysfs_root=args.sysfs_root, driver=args.driver)
