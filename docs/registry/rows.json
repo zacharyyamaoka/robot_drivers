@@ -1,0 +1,128 @@
+[
+ {
+  "driver": "driver_computer",
+  "part_types": [
+   "compute",
+   "cpu",
+   "memory",
+   "gpu",
+   "fan",
+   "disk",
+   "network_interface"
+  ],
+  "backend": "real",
+  "ran_at": "2026-12-11T03:35:13+00:00",
+  "commit": "1fb9f0c",
+  "D0": "— not declared",
+  "D1": "— not declared",
+  "D2": "❌ fail: test_conformance[this machine Pci(slot='0000:01:00.0')]: AssertionError: [('no_threads', 'LookupError: pci:0000:01:00.0 is not in this sample (unplugged, or its reading failed)'), ('lifecycle...ingproxy({}))\"), ('dry_run', 'LookupError: pci:0000:01:00.0 is not in this sample (unplugged, or its reading failed)')]",
+  "D2_inner": "— not declared",
+  "D3": "— not declared",
+  "D4": "— not declared"
+ },
+ {
+  "driver": "driver_moteus",
+  "part_types": [
+   "servo"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:17+00:00",
+  "commit": "63bd74f",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: moteus firmware twin (r4.11 CAN 11 image): no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (18)",
+  "D2_inner": "✅ pass (16)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: servo_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, set_state",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ },
+ {
+  "driver": "driver_obsbot",
+  "part_types": [
+   "camera/rgb"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:18+00:00",
+  "commit": "1e534b0",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: driver_obsbot: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (18)",
+  "D2_inner": "✅ pass (16)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ },
+ {
+  "driver": "driver_realsense",
+  "part_types": [
+   "camera/rgbd"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:21+00:00",
+  "commit": "de2f909",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: driver_realsense: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (18)",
+  "D2_inner": "✅ pass (16)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: rgbd_camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info, depth",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ },
+ {
+  "driver": "generic servo",
+  "part_types": [
+   "servo"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:22+00:00",
+  "commit": "fe4d714",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: generic servo: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (16)",
+  "D2_inner": "✅ pass (16)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: servo_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, set_state",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ },
+ {
+  "driver": "generic camera",
+  "part_types": [
+   "camera/rgbd"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:23+00:00",
+  "commit": "fe4d714",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: generic rgbd camera: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (16)",
+  "D2_inner": "✅ pass (15)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: rgbd_camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info, depth",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ },
+ {
+  "driver": "ideal servo",
+  "part_types": [
+   "servo"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:24+00:00",
+  "commit": "fe4d714",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: ideal servo: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (16)",
+  "D2_inner": "✅ pass (16)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: servo_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, set_state",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ },
+ {
+  "driver": "ideal camera",
+  "part_types": [
+   "camera/rgbd"
+  ],
+  "backend": "twin",
+  "ran_at": "2026-12-11T03:35:25+00:00",
+  "commit": "fe4d714",
+  "D0": "⏭ skip: hardware off (until 2026-12-11)",
+  "D1": "⏭ skip: ideal rgbd camera: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)",
+  "D2": "✅ pass (16)",
+  "D2_inner": "✅ pass (15)",
+  "D3": "❌ fail: test_d3_like_keras_component: AttributeError: rgbd_camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info, depth",
+  "D4": "⏭ skip: hardware off (until 2026-12-11)"
+ }
+]

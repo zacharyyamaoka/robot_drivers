@@ -1,6 +1,6 @@
 {
   "schema": "robot-drivers-ledger/1",
-  "generated_at": "2026-12-11T03:34:36+00:00",
+  "generated_at": "2026-12-11T03:35:25+00:00",
   "hardware": "off (until 2026-12-11)",
   "rungs": [
     "D0",
@@ -34,8 +34,8 @@
       ],
       "backend": "real",
       "rulers": "tests/test_conformance.py",
-      "ran_at": "2026-12-11T03:34:17+00:00",
-      "command": "uv run --project /home/bam/driver_computer --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpuqy8vvm8/junit.xml tests/test_conformance.py",
+      "ran_at": "2026-12-11T03:35:13+00:00",
+      "command": "uv run --project /home/bam/driver_computer --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpzqyqhccr/junit.xml tests/test_conformance.py",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -95,8 +95,8 @@
       ],
       "backend": "twin",
       "rulers": "tests/test_driver_rulers.py::TestMoteusDriverRulers",
-      "ran_at": "2026-12-11T03:34:24+00:00",
-      "command": "uv run --project /home/bam/driver_moteus --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpr2q8jnqn/junit.xml tests/test_driver_rulers.py::TestMoteusDriverRulers",
+      "ran_at": "2026-12-11T03:35:17+00:00",
+      "command": "uv run --project /home/bam/driver_moteus --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp1p5usj04/junit.xml tests/test_driver_rulers.py::TestMoteusDriverRulers",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -161,8 +161,8 @@
       ],
       "backend": "twin",
       "rulers": "tests/test_driver_rulers.py::TestObsbotRulers",
-      "ran_at": "2026-12-11T03:34:26+00:00",
-      "command": "uv run --project /home/bam/driver_obsbot --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpc8a9qzhq/junit.xml tests/test_driver_rulers.py::TestObsbotRulers",
+      "ran_at": "2026-12-11T03:35:18+00:00",
+      "command": "uv run --project /home/bam/driver_obsbot --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpzurr7aj7/junit.xml tests/test_driver_rulers.py::TestObsbotRulers",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -227,8 +227,8 @@
       ],
       "backend": "twin",
       "rulers": "tests/test_driver_rulers.py::TestRealSenseRulers",
-      "ran_at": "2026-12-11T03:34:30+00:00",
-      "command": "uv run --project /home/bam/driver_realsense --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmphj1g0hnt/junit.xml tests/test_driver_rulers.py::TestRealSenseRulers",
+      "ran_at": "2026-12-11T03:35:21+00:00",
+      "command": "uv run --project /home/bam/driver_realsense --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp4b040zqi/junit.xml tests/test_driver_rulers.py::TestRealSenseRulers",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -287,14 +287,14 @@
     {
       "name": "generic servo",
       "repo": "/home/bam/robot_drivers",
-      "commit": "6775962+dirty",
+      "commit": "fe4d714",
       "part_types": [
         "servo"
       ],
       "backend": "twin",
       "rulers": "tests/test_stock_driver_ladder.py::TestGenericServo",
-      "ran_at": "2026-12-11T03:34:32+00:00",
-      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp4b1fxcp8/junit.xml tests/test_stock_driver_ladder.py::TestGenericServo",
+      "ran_at": "2026-12-11T03:35:22+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp6whsncy4/junit.xml tests/test_stock_driver_ladder.py::TestGenericServo",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -356,14 +356,14 @@
     {
       "name": "generic camera",
       "repo": "/home/bam/robot_drivers",
-      "commit": "6775962+dirty",
+      "commit": "fe4d714",
       "part_types": [
         "camera/rgbd"
       ],
       "backend": "twin",
       "rulers": "tests/test_stock_driver_ladder.py::TestGenericCamera",
-      "ran_at": "2026-12-11T03:34:33+00:00",
-      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp31g5q_bn/junit.xml tests/test_stock_driver_ladder.py::TestGenericCamera",
+      "ran_at": "2026-12-11T03:35:23+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpodpdse8e/junit.xml tests/test_stock_driver_ladder.py::TestGenericCamera",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -425,14 +425,14 @@
     {
       "name": "ideal servo",
       "repo": "/home/bam/robot_drivers",
-      "commit": "6775962+dirty",
+      "commit": "fe4d714",
       "part_types": [
         "servo"
       ],
       "backend": "twin",
       "rulers": "tests/test_stock_driver_ladder.py::TestIdealServo",
-      "ran_at": "2026-12-11T03:34:35+00:00",
-      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmph0g9zf07/junit.xml tests/test_stock_driver_ladder.py::TestIdealServo",
+      "ran_at": "2026-12-11T03:35:24+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp0nkj31ax/junit.xml tests/test_stock_driver_ladder.py::TestIdealServo",
       "exit_code": 1,
       "lint": [],
       "cells": {
@@ -494,14 +494,14 @@
     {
       "name": "ideal camera",
       "repo": "/home/bam/robot_drivers",
-      "commit": "6775962+dirty",
+      "commit": "fe4d714",
       "part_types": [
         "camera/rgbd"
       ],
       "backend": "twin",
       "rulers": "tests/test_stock_driver_ladder.py::TestIdealCamera",
-      "ran_at": "2026-12-11T03:34:36+00:00",
-      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp1map6_ib/junit.xml tests/test_stock_driver_ladder.py::TestIdealCamera",
+      "ran_at": "2026-12-11T03:35:25+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp7ldk3zou/junit.xml tests/test_stock_driver_ladder.py::TestIdealCamera",
       "exit_code": 1,
       "lint": [],
       "cells": {

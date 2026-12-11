@@ -1,3 +1,7 @@
+---
+hide: [navigation, toc]
+---
+
 # Driver registry
 
 Every implemented driver and its rung of the D-ladder ([PEP 0001](../peps/0001-robot-drivers-owns-the-outside.md)),
@@ -8,7 +12,7 @@ Regenerate: `robot-drivers status --run` (the [CLI](../how-to/registry-cli.md));
 
 <link rel="stylesheet" href="vendor/data-ui/data-ui.css">
 <script type="module" src="vendor/data-ui/data-ui.js"></script>
-<data-views id="registry" src="registry.base"></data-views>
+<data-views id="registry" src="registry.base" style="display:block;height:380px"></data-views>
 
 ## The same rows, as text
 
