@@ -26,7 +26,7 @@ from pathlib import Path
 
 from robot_msgs.control import Usb, matches, parse_address_key
 
-MATCH_FIELDS = ("key", "manufacturer", "product", "contract", "children")
+MATCH_FIELDS = ("key", "manufacturer", "product", "contract", "children", "part", "owner", "part_type")
 HOSTNAME = "{hostname}"
 """The one placeholder a key may carry: this machine's host name (a computer driver claims the machine it runs on)."""
 STRONG, WEAK = "strong", "weak"
@@ -51,6 +51,9 @@ class Match:
     product: str | None = None
     contract: str | None = None
     children: tuple[str, ...] = ()
+    part: str | None = None  # "module:callable": (device: DeviceAddress) -> the driver; the default owner wraps it
+    owner: str | None = None  # "module:function": (device: DeviceAddress) -> an unstarted lk.Deployment (with children)
+    part_type: str | None = None  # the CONTRACTS key `part` answers (default: the driver's one part type)
 
     @property
     def expanded_key(self) -> str:
@@ -66,6 +69,7 @@ class Match:
                   if (value := getattr(self, name))]
         if self.children:
             lines.append("children = [" + ", ".join(_quote(child) for child in self.children) + "]")
+        lines += [f"{name} = {_quote(value)}" for name in ("part", "part_type", "owner") if (value := getattr(self, name))]
         return "\n".join(lines) + "\n"
 
 
@@ -141,6 +145,47 @@ def utility_problems(item) -> list[str]:
     except (ValueError, TypeError) as error:
         problems.append(f"utility {label!r}: {error}")
     return problems
+
+
+TARGET = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*:[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
+
+
+def run_problems(item: dict, known: set[str] | dict, part_types=()) -> list[str]:
+    """What is wrong with what one ``[[driver.match]]`` runs (docs/peps/0006, amendment 2026-12-11): a ``usb:`` match
+    (a device that plugs in) declares exactly one of ``part`` / ``owner``, any other at most one, each a ``module:callable``; a ``part`` needs one CONTRACTS type (``part_type``, else the
+    driver's only part type) so the default owner never asks the part (a camera's settings() opens its SDK)."""
+    label = item.get("key")
+    part, owner = item.get("part"), item.get("owner")
+    problems = []
+    if part is None and owner is None:
+        if not str(label).startswith("usb:"):
+            return []  # WHY optional off USB (PEP 0006 amendment): no plug event starts it; a pi3hat bus or a CPU has none
+        return [f"match {label!r}: declares neither part = \"module:callable\" (the driver; the default owner wraps it) "
+                "nor owner = \"module:function\" (a Deployment, for a device with children): the launcher has nothing to run"]
+    if part is not None and owner is not None:
+        problems.append(f"match {label!r}: declares both part = and owner =; give exactly one (owner only for a device "
+                        "with children)")
+    for name, value in (("part", part), ("owner", owner)):
+        if value is not None and (not isinstance(value, str) or not TARGET.match(value)):
+            problems.append(f"match {label!r}: {name} {value!r} is not \"package.module:callable\"")
+    part_type = item.get("part_type")
+    if part_type is not None and owner is not None and part is None:
+        problems.append(f"match {label!r}: part_type is for a part = match (an owner = builds its own Deployment)")
+    if part is not None:
+        types = list(part_types) if isinstance(part_types, (list, tuple)) else []
+        chosen = part_type if part_type is not None else (types[0] if len(types) == 1 else None)
+        if chosen is None:
+            problems.append(f"match {label!r}: part = needs part_type = \"<contract key>\": the driver declares "
+                            f"{len(types)} part types ({types}), so the default owner cannot tell which component to build")
+        elif not isinstance(chosen, str) or chosen not in known:
+            problems.append(f"match {label!r}: part_type {chosen!r} is not a robot_drivers contract ({sorted(known)})")
+    return problems
+
+
+def part_type_of(match: Match, part_types=()) -> str | None:
+    """The CONTRACTS key a ``part =`` match's driver answers: its part_type, else the driver's only part type."""
+    types = list(part_types)
+    return match.part_type or (types[0] if len(types) == 1 else None)
 
 
 def match_problems(item: dict, known: set[str] | dict) -> list[str]:
@@ -369,6 +414,6 @@ def recorded(repo: Path) -> list[Path]:
     return sorted(path for path in base.iterdir() if path.is_dir()) if base.is_dir() else []
 
 
-__all__ = ["UTILITY_FIELDS", "Utility", "match_problems", "utility_problems", "ATTRIBUTES", "HOSTNAME", "MATCH_FIELDS", "STRONG", "WEAK", "Claim", "Match", "UsbDevice", "best_claim", "claim",
+__all__ = ["TARGET", "part_type_of", "run_problems", "UTILITY_FIELDS", "Utility", "match_problems", "utility_problems", "ATTRIBUTES", "HOSTNAME", "MATCH_FIELDS", "STRONG", "WEAK", "Claim", "Match", "UsbDevice", "best_claim", "claim",
            "fixture_name", "is_usb_device", "plugged_usb", "problems_of", "read_usb", "record", "recorded", "resolve",
            "stranger"]
