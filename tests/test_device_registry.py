@@ -61,8 +61,8 @@ def make_repo(root: Path, name: str = "driver_fake", toml: str = GOOD_TOML, plug
     return repo
 
 
-def red(repo: Path, roots: list[Path], discovery=lambda repo: AGREEING) -> list[str]:
-    result = check(repo, roots=roots, discovery=discovery)
+def red(repo: Path, roots: list[Path], discovery=lambda repo: AGREEING, modules=lambda repo, names: {}) -> list[str]:
+    result = check(repo, roots=roots, discovery=discovery, modules=modules)
     return result.problems
 
 
@@ -336,8 +336,10 @@ def test_the_d_plug_cell_is_the_replay(tmp_path):
 
 
 # ----- [[driver.utility]]: reserved in schema 2, robot_models' Utility + needs_owner, type-checked when present --------
-UTILITY = ('\n[[driver.utility]]\nname = "identify"\ntitle = "Identify"\nsummary = "Wiggle the servo"\nside_effect = "moves"\n'
-           'needs_owner = false\n')
+# WHY not a standard name (2026-12-11, the RobotDx device-pages contract): check_comms / reset / identify come from the
+# contract (robot_drivers/contracts.json), so a TOML never repeats them; an owner-free utility names the module that runs it.
+UTILITY = ('\n[[driver.utility]]\nname = "wiggle_all"\ntitle = "Wiggle all"\nsummary = "Wiggle the servo"\nside_effect = "moves"\n'
+           'needs_owner = false\nmodule = "driver_fake.ownerless"\n')
 
 
 def with_utility(text: str) -> str:
@@ -347,7 +349,8 @@ def with_utility(text: str) -> str:
 def test_a_utility_list_is_optional_and_loads(tmp_path):
     make_repo(tmp_path, toml=with_utility(UTILITY))
     declaration = next(iter(discover([tmp_path])))
-    assert declaration.utilities == (devices.Utility("identify", "Identify", "Wiggle the servo", "moves", needs_owner=False),)
+    assert declaration.utilities == (devices.Utility("wiggle_all", "Wiggle all", "Wiggle the servo", "moves", needs_owner=False,
+                                                     module="driver_fake.ownerless"),)
     assert red(make_repo(tmp_path / "plain"), [tmp_path / "plain"]) == []  # absent is fine
 
 
@@ -358,7 +361,7 @@ def test_a_utility_list_is_optional_and_loads(tmp_path):
     UTILITY.replace("needs_owner = false", 'needs_owner = "no"'),      # needs_owner not a bool
     UTILITY.replace('summary = "Wiggle the servo"', "summary = 3"),    # summary not a str
     UTILITY + "owner = true\n",                                       # unknown field
-    UTILITY.replace('title = "Identify"', 'title = "Blink"'),          # a standard name keeps its standard title
+    UTILITY.replace('name = "wiggle_all"', 'name = "identify"'),       # a standard name comes from the contract, never TOML
 ])
 def test_a_misshapen_utility_is_red(tmp_path, bad):
     repo = make_repo(tmp_path, toml=with_utility(bad))
@@ -367,6 +370,114 @@ def test_a_misshapen_utility_is_red(tmp_path, bad):
 
 
 def test_needs_owner_defaults_to_true(tmp_path):
-    make_repo(tmp_path, toml=with_utility('\n[[driver.utility]]\nname = "reset"\ntitle = "Reset…"\nsummary = "Reboot it"\n'
+    make_repo(tmp_path, toml=with_utility('\n[[driver.utility]]\nname = "reboot"\ntitle = "Reboot"\nsummary = "Reboot it"\n'
                                           'side_effect = "interrupts"\n'))
     assert next(iter(discover([tmp_path]))).utilities[0].needs_owner is True
+
+
+# ----- schema 2 additions for RobotDx's device pages (robot_drivers docs/peps/0007) ------------------------------------
+# [[driver.match]] names the contract of the device row it claims (and the nodes an owner finds behind it); an owner-free
+# [[driver.utility]] says whether the device must have no owner (exclusive), which node it targets and the module that runs it.
+def with_match_fields(text: str) -> str:
+    return GOOD_TOML.replace('product = "fdcanusb"\n', 'product = "fdcanusb"\n' + text, 1)
+
+
+OWNERLESS = ('\n[[driver.utility]]\nname = "update_firmware"\ntitle = "Update firmware"\nsummary = "flash the latest firmware"\n'
+             'side_effect = "changes"\nneeds_owner = false\nexclusive = true\ncontract = "servo"\n'
+             'module = "driver_fake.ownerless"\n')
+
+
+def test_a_match_names_its_contract_and_children(tmp_path):
+    make_repo(tmp_path, toml=with_match_fields('contract = "can_bus"\nchildren = ["servo", "conveyor"]\n'))
+    declaration = next(iter(discover([tmp_path])))
+    fdcanusb, pi3hat = declaration.matches
+    assert (fdcanusb.contract, fdcanusb.children) == ("can_bus", ("servo", "conveyor"))
+    assert (pi3hat.contract, pi3hat.children) == ("servo", ())  # one part type: it is the default contract
+    assert 'contract = "can_bus"' in fdcanusb.as_toml() and 'children = ["servo", "conveyor"]' in fdcanusb.as_toml()
+    assert red(make_repo(tmp_path / "ok", toml=with_match_fields('contract = "can_bus"\nchildren = ["servo"]\n')),
+               [tmp_path / "ok"]) == []
+
+
+def test_match_contract_must_be_known(tmp_path):
+    problems = red(make_repo(tmp_path, toml=with_match_fields('contract = "warp_drive"\n')), [tmp_path])
+    assert any("warp_drive" in p and "contract" in p for p in problems), problems
+    problems = red(make_repo(tmp_path / "num", toml=with_match_fields("contract = 3\n")), [tmp_path / "num"])
+    assert any("contract" in p for p in problems), problems
+
+
+def test_children_must_be_known(tmp_path):
+    problems = red(make_repo(tmp_path, toml=with_match_fields('contract = "can_bus"\nchildren = ["servo", "flux"]\n')),
+                   [tmp_path])
+    assert any("flux" in p and "children" in p for p in problems), problems
+    problems = red(make_repo(tmp_path / "str", toml=with_match_fields('children = "servo"\n')), [tmp_path / "str"])
+    assert any("children" in p for p in problems), problems
+
+
+def test_an_ownerless_utility_loads_every_field(tmp_path):
+    repo = make_repo(tmp_path, toml=with_match_fields('contract = "can_bus"\nchildren = ["servo"]\n')
+                     .replace("[[driver.match]]", OWNERLESS + "\n[[driver.match]]", 1))
+    (utility,) = next(iter(discover([tmp_path]))).utilities
+    assert (utility.exclusive, utility.contract, utility.module, utility.needs_owner) == (
+        True, "servo", "driver_fake.ownerless", False)
+    assert red(repo, [tmp_path]) == []
+
+
+def test_exclusive_requires_not_needs_owner(tmp_path):
+    bad = OWNERLESS.replace("needs_owner = false", "needs_owner = true")
+    problems = red(make_repo(tmp_path, toml=with_utility(bad)), [tmp_path])
+    assert any("exclusive" in p and "needs_owner" in p for p in problems), problems
+    problems = red(make_repo(tmp_path / "type", toml=with_utility(OWNERLESS.replace("exclusive = true", 'exclusive = "yes"'))),
+                   [tmp_path / "type"])
+    assert any("exclusive" in p for p in problems), problems
+
+
+def test_ownerless_requires_module(tmp_path):
+    missing = OWNERLESS.replace('module = "driver_fake.ownerless"\n', "")
+    problems = red(make_repo(tmp_path, toml=with_utility(missing)), [tmp_path])
+    assert any("module" in p for p in problems), problems
+    # declared, but it does not import in the driver's env: red, with the import error
+    seen = []
+
+    def broken(repo, names):
+        seen.append(list(names))
+        return {name: "ModuleNotFoundError: No module named 'driver_fake'" for name in names}
+
+    problems = red(make_repo(tmp_path / "noimport", toml=with_utility(OWNERLESS)), [tmp_path / "noimport"], modules=broken)
+    assert seen == [["driver_fake.ownerless"]]
+    assert any("driver_fake.ownerless" in p and "ModuleNotFoundError" in p for p in problems), problems
+    # a needs-owner utility runs in its owner: no module, nothing to import
+    assert red(make_repo(tmp_path / "owned", toml=with_utility('\n[[driver.utility]]\nname = "reboot"\ntitle = "Reboot"\n'
+                                                                'summary = "Reboot it"\nside_effect = "interrupts"\n')),
+               [tmp_path / "owned"], modules=broken) == []
+
+
+def test_a_utility_targets_a_known_node_of_its_driver(tmp_path):
+    problems = red(make_repo(tmp_path, toml=with_utility(OWNERLESS.replace('contract = "servo"', 'contract = "flux"'))), [tmp_path])
+    assert any("flux" in p for p in problems), problems
+    # known, but nothing this driver claims (no match contract, no child): RobotDx would never offer it
+    problems = red(make_repo(tmp_path / "far", toml=with_utility(OWNERLESS.replace('contract = "servo"', 'contract = "gpu"'))),
+                   [tmp_path / "far"])
+    assert any("gpu" in p for p in problems), problems
+
+
+def test_the_module_probe_imports_in_a_sandboxed_interpreter(tmp_path):
+    site = tmp_path / "site"
+    (site / "driver_fake").mkdir(parents=True)
+    (site / "driver_fake" / "__init__.py").write_text("")
+    (site / "driver_fake" / "ownerless.py").write_text("VALUE = 1\n")
+    (site / "driver_fake" / "broken.py").write_text("import not_a_module_anywhere\n")
+    failures = registry.probe_modules([sys.executable], ["driver_fake.ownerless", "driver_fake.broken"], extra_path=[site])
+    assert set(failures) == {"driver_fake.broken"} and "not_a_module_anywhere" in failures["driver_fake.broken"]
+
+
+def test_contracts_verb_checks_and_writes_the_catalog(tmp_path, capsys):
+    from robot_drivers import catalog
+
+    assert main(["contracts", "--check"]) == 0
+    stale = tmp_path / "contracts.json"
+    stale.write_text('{"schema": "robot-drivers-contracts/1", "contracts": {}}\n')
+    assert catalog.check(stale)
+    assert main(["contracts", "--check", "--path", str(stale)]) == 1
+    assert "robot-drivers contracts --write" in capsys.readouterr().out
+    assert main(["contracts", "--write", "--path", str(stale)]) == 0
+    assert catalog.check(stale) == [] and json.loads(stale.read_text()) == catalog.build()
