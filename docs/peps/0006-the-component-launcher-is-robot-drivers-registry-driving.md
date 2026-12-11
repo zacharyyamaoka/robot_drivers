@@ -14,7 +14,8 @@ tags: [decision]
 
 # 0006 · The Component Launcher: the driver registry drives udev and systemd; a driver provides one owner builder
 
-- **Status:** proposed, 2026-12-11. A design Zach asked for and has not accepted; nothing in it is built.
+- **Status:** accepted, 2026-12-11, by Claude on Zach's ask (his goal: plug in an fdcanusb, a RealSense or an OBSBOT
+  and it comes up). Built the same day; what the build changed is in **Amendments** at the end, never silently above.
 - **Numbered 0006, not 0005:** the registry lane (`registry-v2`, acceptance tests `1d694b9`, not landed) is writing this
   repo's next record, so this one skips a number rather than collide with it.
 
@@ -354,3 +355,70 @@ generic ST serial port       -> refuse  vid:pid-only claim: would open someone e
 - **Evidence so far:** the `plan()` sketch above, run verbatim; the prior-art note; the code read: driver_moteus
   `claude/layout` `80bcbd6` (`owner.py`), robot_drivers `registry-v2` `1d694b9` (`tests/test_device_registry.py`),
   io-monitor `ae11c42` (`io_facts/registry.py`, `plugins/component_subscriber.py`), like_keras `7f7c62a` (`attach.py`).
+
+## Amendments
+
+### 2026-12-11 · `part =` is the default; `owner =` only for a device with children
+
+Zach, on the first draft's one-builder-per-driver rule:
+
+> "why would we need a separate owner for these different things? That feels a bit verbose... Shouldn't like Keras just
+> have one thing it can support all components with?"
+
+- A `usb:` `[[driver.match]]` (a device that plugs in) declares **exactly one** of `part = "module:callable"` (`callable(device: DeviceAddress)` returns
+  the driver; a class or a `from_device` classmethod is fine) or `owner = "module:function"` (returns an unstarted
+  `lk.Deployment`). `owner` is for a device with children (today the fdcanusb: adapter -> boards). Any other match (a
+  pi3hat bus, a CPU, a disk) may declare one and is checked the same way, but needs none: no plug event starts it.
+- With `part`, the runner's default owner is one `robot_drivers.component(part, contract=CONTRACTS[part_type])` alone in
+  a Deployment, every port exposed (`launcher.part_deployment`). `part_type` is the match's optional field, else the
+  driver's only `part_types` entry. WHY the type is given and never read from the part: `component()` would call
+  `part.settings()`, and a camera's opens its SDK while the owner is only being built
+  (`tests/test_launcher.py::test_building_the_default_owner_calls_nothing_on_the_part`, a spy whose every call raises).
+- `robot-drivers check` is red when a match declares neither or both, a target is not `module:callable`, a target does
+  not import and resolve to a callable in the driver's env (behind the no-device sandbox, nothing called), or a `part`
+  has no resolvable type or a type that is not a CONTRACTS key. Each has a mutation test. **Consequence:** a driver repo
+  with a `usb:` match goes red until it declares one (driver_realsense and driver_obsbot on 2026-12-11, whose sessions
+  were told).
+
+### 2026-12-11 · What the build changed, and why (each reversible)
+
+1. **The device binding is a second, tiny template, `lk-plug@.service`,** not `BindsTo=` on the owner. udev wants
+   `lk-plug@<name>`; it is `BindsTo=dev-lk-%i.device` (the alias the rule gives the device), `Wants=lk-owner@%i` and
+   `PropagatesStopTo=lk-owner@%i`, so unplugging stops the owner (`systemd.unit(5)`: a stop request propagates). WHY: a
+   `BindsTo=` on the owner makes `systemctl start lk-owner@X` wait ~90 s and fail for any device with no device unit:
+   a device whose rules are not installed yet, an Ethernet device, the fake driver. The owner template has no device
+   dependency, so `launch` works the same for all of them.
+2. **The rule matches the USB device itself** (`SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device"`, one event per plug) on
+   vid:pid **and** a case-insensitive glob of each string, not the `tty` child. One rule shape for serial adapters and
+   cameras; the owner's `Restart=on-failure` covers a tty node that appears a moment later. **Only a device with a serial
+   starts on plug-in** (`ATTR{serial}=="?*"`): a no-serial name (`usb:...@1-3`) needs `\x40`/`\x2d` escaping inside
+   the udev string; it is `robot-drivers launch` by hand for now.
+3. **like_keras' part is CONTRACT §15 A77** (A76 went to another amendment the same hour): `like_keras.names`
+   (`Name.take`, `holder`, `serve_as`, `own`). Holding a name = `flock` on `<name>.lock` + serving `<name>.sock`;
+   `CONTROL {"replace": true}` on the socket; the replaced owner drops every write lease (writers read `REFUSED
+   "replaced by ..."`), stops, releases and waits in line; `EXIT_REPLACED = 10` only with `queue=False`. **A plain
+   `Deployment.start()` takes its system's name with the same lock but refuses replacement** (D-Bus's default), because
+   nothing could rebuild it afterwards; a rig deployment that should hand over starts through `names.own`.
+4. **`launch --replace`**: when the name's holder is our own `lk-owner@` unit, it is `systemctl --user restart` (the
+   stock same-owner hand-off); otherwise it leaves a one-shot `<name>.replace` file beside the socket that the unit's
+   next start reads and deletes. `robot-drivers owner <device> --replace` is the by-hand / rig form.
+5. **The runner execs the driver's interpreter** (`<driver>/.venv/bin/python`, else robot_drivers' own) on
+   `python -m robot_drivers.launcher serve ...`, keeping the pid systemd watches (`Type=notify`, `NotifyAccess=main`).
+   It puts the editable source trees of robot_drivers, like_keras and robot_components (and the driver's `src/`) first
+   on `PYTHONPATH`. WHY: the runner, the name lock and the default wrapper are one version per machine; a driver's env
+   pins older copies that predate them (driver_moteus pins robot_drivers and like_keras by git).
+6. **Exit codes:** 0 = stopped, or "already owned" (another process holds the name; RobotDx attaches to it), 10 =
+   replaced without a queue (`SuccessExitStatus=10`), 11 = refused (`RestartPreventExitStatus=10 11`: failed, never
+   restarted, reason in the journal and in `owners`).
+7. **Not built:** `TIOCEXCL` on the tty (the driver opens the port, not the launcher); the "port held without the lock"
+   check reads `/proc/*/fd` of this user's processes only.
+8. **Checked on this box, not from memory** (systemd 255, `man systemd.unit / systemd.service / systemd.device`,
+   2026-12-11): `SYSTEMD_USER_WANTS=` needs `TAG+="systemd"` and acts only when the device first becomes active;
+   `SYSTEMD_ALIAS=` names the device unit from an absolute path; `BindsTo=` stops on unplug; `PropagatesStopTo=` (249+);
+   `SuccessExitStatus=` / `RestartPreventExitStatus=`; `NotifyAccess=main` for `Type=notify`; `StartLimitBurst=` lives
+   in `[Unit]`. `systemd-analyze --user verify` and `udevadm verify` pass on the generated files (tests). Lingering is
+   already on for `bam` (`loginctl show-user bam -p Linger`).
+9. **Not verified yet:** a real plug-in. Installing the rules writes `/etc/udev/rules.d` (root): `robot-drivers
+   install-rules` prints the one `sudo install ... && sudo udevadm control --reload` line for Zach, then a replug (or
+   `robot-drivers launch`) starts the owner. The rig was off on 2026-12-11.
+

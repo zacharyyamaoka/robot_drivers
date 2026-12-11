@@ -7,6 +7,8 @@
     robot-drivers add <repo> --from-device 1-3   # read a plugged device (sysfs only), write its [[driver.match]]
     robot-drivers match [<device> ...]   # which driver claims each plugged device, and how strongly
     robot-drivers contracts --check      # the contract catalog (robot_drivers/contracts.json) equals the code; --write
+    robot-drivers launch <device>        # attach-or-start its owner (robot_drivers.launcher, docs/peps/0006); owners,
+                                         # owner <device>, install-rules: the launcher's other verbs
 
 Each driver declares itself in ITS OWN repo, in `robot-driver.toml` (schema `robot-driver/2`; `robot-driver/1` still
 loads and claims no device):
@@ -24,6 +26,10 @@ loads and claims no device):
     product = "fdcanusb"                   # USB: the manufacturer / product string it must carry (one is required)
     contract = "can_bus"                   # the CONTRACTS key of the row it claims (default: the one part type)
     children = ["servo", "conveyor"]       # CONTRACTS keys an owner finds behind it (a scan); RobotDx notes them
+    owner = "driver_moteus_owner.launch:deployment"  # what the launcher runs (docs/peps/0006): EXACTLY ONE of
+    # part = "driver_x:Camera.from_device"  #   owner = (device) -> lk.Deployment, for a device with children, or
+    # part_type = "camera/rgbd"             #   part = (device) -> the driver, wrapped by the default one-component owner;
+                                           #   part_type: its CONTRACTS key (default: the driver's only part type)
 
     [[driver.utility]]                     # optional, a driver's OWN utilities (never check_comms / reset / identify:
     name = "update_firmware"               # those come from the contract): robot_models' Utility fields, plus
@@ -130,9 +136,10 @@ def _match(item: dict, part_types) -> Match:
     types = list(part_types) if isinstance(part_types, (list, tuple)) else []
     contract = item.get("contract", types[0] if len(types) == 1 else None)
     children = item.get("children", [])
+    text = {name: item.get(name) if isinstance(item.get(name), str) else None for name in ("part", "owner", "part_type")}
     return Match(str(item["key"]), manufacturer=item.get("manufacturer"), product=item.get("product"),
                  contract=contract if isinstance(contract, str) else None,
-                 children=tuple(str(child) for child in children) if isinstance(children, list) else ())
+                 children=tuple(str(child) for child in children) if isinstance(children, list) else (), **text)
 
 
 def load(repo: Path) -> list[Declaration]:
@@ -358,6 +365,7 @@ def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
             match = _match(item, entry.get("part_types"))
             problems += [f"{where}: {problem}" for problem in devices.problems_of(match)]
             problems += [f"{where}: {problem}" for problem in devices.match_problems(item, CONTRACTS)]
+            problems += [f"{where}: {problem}" for problem in devices.run_problems(item, CONTRACTS, entry.get("part_types"))]
             matches.append(match)
         # WHY: a utility targets a node this driver's rows show (a match's contract or one of its children); any other
         # key is a utility RobotDx would never offer.
@@ -425,6 +433,37 @@ def probe_modules(python: list[str], modules: list[str], *, extra_path: list[Pat
     if done.returncode != 0 or not done.stdout.strip():
         raise RuntimeError((done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1])
     return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def probe_targets(python: list[str], targets: list[str], *, extra_path: list[Path] = (), cwd: Path | None = None,
+                  timeout_s: float = 300) -> dict[str, str]:
+    """``{"module:callable": why}`` for each target that does not import or is not callable under ``python`` (a command
+    prefix running the driver's own interpreter, isolated with -I); {} = all resolve. Nothing is called."""
+    script = ("import importlib, json, sys\n"
+              "sys.path[:0] = json.loads(sys.argv[1])\n"
+              "failed = {}\n"
+              "for target in json.loads(sys.argv[2]):\n"
+              "    module, _, qualname = target.partition(':')\n"
+              "    try:\n"
+              "        value = importlib.import_module(module)\n"
+              "        for part in qualname.split('.'):\n"
+              "            value = getattr(value, part)\n"
+              "        if not callable(value):\n"
+              "            failed[target] = f'{type(value).__name__} is not callable'\n"
+              "    except BaseException as error:\n"
+              "        failed[target] = f'{type(error).__name__}: {error}'\n"
+              "print(json.dumps(failed))\n")
+    command = [*python, "-I", "-c", script, json.dumps([str(path) for path in extra_path]), json.dumps(list(targets))]
+    done = subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, timeout=timeout_s)
+    if done.returncode != 0 or not done.stdout.strip():
+        raise RuntimeError((done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1])
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def read_targets(repo: Path, targets: list[str]) -> dict[str, str]:
+    """Which part / owner targets do not resolve in the driver's env, behind the no-device sandbox (as the rulers run)."""
+    return probe_targets([*NO_DEVICE, "uv", "run", "--project", str(repo), "--frozen", "python"], targets, cwd=repo)
 
 
 def read_modules(repo: Path, modules: list[str]) -> dict[str, str]:
@@ -516,7 +555,7 @@ def plug_replay(repo: Path, declarations: list[Declaration], roots: list[Path]) 
     return results, problems
 
 
-def check(repo: Path, *, roots: list[Path] | None = None, discovery=None, modules=None) -> CheckResult:
+def check(repo: Path, *, roots: list[Path] | None = None, discovery=None, modules=None, resolver=None) -> CheckResult:
     """The gate for one driver repo: schema, USB strings, match contracts, owner-free utility modules importing in the
     driver's env, agreement with its discovery.MATCHES, and the plug-in replay."""
     repo = Path(repo)
@@ -545,6 +584,18 @@ def check(repo: Path, *, roots: list[Path] | None = None, discovery=None, module
             failed = {name: f"could not run the import check in the driver's env: {error}" for name in wanted}
         result.problems += [f"owner-free utility module {name!r} does not import in the driver's env: {why}"
                             for name, why in sorted(failed.items())]
+    # WHY in the driver's env, behind the no-device sandbox (PEP 0006): the part / owner is imported where it will run,
+    # and importing a vendor SDK must never reach hardware from the gate
+    targets = sorted({t for d in declarations for m in d.matches for t in (m.part, m.owner)
+                      if t and devices.TARGET.match(t)})
+    if targets:
+        try:
+            unresolved = (resolver or read_targets)(repo, targets)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            unresolved = {name: f"could not run the check in the driver's env: {error}" for name in targets}
+        result.problems += [f"{'owner' if any(m.owner == name for d in declarations for m in d.matches) else 'part'} "
+                            f"{name!r} does not resolve to a callable in the driver's env: {why}"
+                            for name, why in sorted(unresolved.items())]
     result.plugged, plug_problems = plug_replay(repo, declarations, roots if roots is not None else [Path.home()])
     result.problems += plug_problems
     return result
@@ -728,7 +779,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true", help="exit 1 when the committed catalog does not equal the code")
     mode.add_argument("--write", action="store_true", help="regenerate it from robot_drivers.CONTRACTS")
     contracts.add_argument("--path", type=Path, default=None, help=argparse.SUPPRESS)
+    from robot_drivers import launcher  # noqa: PLC0415
+
+    launcher.add_commands(sub)  # PEP 0006: launch, owners, owner, install-rules
     args = parser.parse_args(argv)
+    if args.command in ("launch", "owners", "owner", "install-rules"):
+        return launcher.run_command(args)
     if args.command == "contracts":
         from robot_drivers import catalog  # noqa: PLC0415
 
