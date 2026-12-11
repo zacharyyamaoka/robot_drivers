@@ -491,3 +491,12 @@ mutation-tested: prepending the driver site turns it red), `tests/test_deploy.py
 
 **Consequence.** A driver that needs a newer robot_msgs than the runner stack has is red until robot_drivers moves; a
 driver may no longer rely on an *older* message package than robot_drivers ships. Undo: `git revert` this commit.
+
+### 2026-12-11 · the default owner wraps with robot_components.component
+
+Zach: "robot component almost has like the registry of robot components that you can add to the system ... everything
+else is just really kind of like pure functional standard library. And then we only add the asynchronous stuff ...
+right at the end". `part_deployment` now builds the one-component Deployment from `robot_components.component(part,
+contract=CONTRACTS[part_type])` (lazy import, as like_keras is), not `robot_drivers.component`; the runner probe's
+`PART_IMPORTS` checks `robot_components` accordingly. Same component class for every part type (robot_components'
+`tests/test_registry.py`). Undo: `git revert` this commit.

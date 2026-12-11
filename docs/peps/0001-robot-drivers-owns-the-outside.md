@@ -95,3 +95,7 @@ Three more calls from Zach the same day, folded into this record:
   (publishing it is Zach's call); the driver packages and the other importers (like_keras, robot_components, sim2real,
   io-diagnostics, robotparts, robot_diagnostics) still use the old paths through the aliases; the package_template's
   driver kind still names `robot_models.interfaces`.
+
+## Amendments
+
+- **2026-12-11 · the component wrapping moved to robot_components.** Zach: "robot component almost has like the registry of robot components that you can add to the system ... everything else is just really kind of like pure functional standard library. And then we only add the asynchronous stuff ... right at the end". The "driver -> its part type's like_keras component" step (`component`, `COMPONENT_CLASS`) is now `robot_components.component` / `robot_components.registry` (robot_components PEP 0002 amendment 2026-12-11), with the same dispatch (settings type + kind). `robot_drivers.component` stays as a deprecated shim (`component`, `COMPONENT_CLASS`, `contract_of`, `check_component`) so the driver repos and io-monitor keep working unedited; remove it once none imports it. robot_drivers is plain Python: no module imports like_keras or robot_components at module level (`tests/test_plain_python.py`, held red on planted violations); the launcher imports both lazily, only when it builds an owner.

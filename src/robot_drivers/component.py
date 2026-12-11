@@ -1,23 +1,22 @@
-"""Any driver as a like_keras component: the D3 rung, done once for every driver.
+"""DEPRECATED: use `robot_components.component(driver)`. This module is a backward-compatible shim over it.
 
-    from robot_msgs.control import ServoCommand
-    import numpy as np
-    from robot_drivers import IdealServo
-    from robot_drivers.component import component
+    from robot_components import component                 # the home of the driver -> component wrapping
+    from robot_drivers.component import component          # still works (driver_moteus, driver_realsense, io-monitor, ...)
 
-    servo = component(IdealServo("hinge"))               # robot_components.ServoComponent, the driver inside
-    out = servo.update(set_state=ServoCommand(name=("hinge",), position=np.array([0.05])))
-    print(type(servo).__name__, out.current_state.name, out.diagnostics.level)
+WHY moved (Zach, 2026-12-11): "robot component almost has like the registry of robot components that you can add to the
+system ... everything else is just really kind of like pure functional standard library. And then we only add the
+asynchronous stuff ... right at the end". So robot_drivers is plain Python (tests/test_plain_python.py) and
+robot_components is the only layer that knows like_keras; its registry (`robot_components.registry`: `component`,
+`COMPONENT_CLASS`) is the old body of this module, ported with the same dispatch (docs/peps/0001 amendment 2026-12-11).
 
-The chain (Zach, 2026-12-10): RobotModel (robot_models) -> <Vendor>Driver (driver_moteus' MoteusServoPart, whose twin
-backend runs on a RobotModel) -> RobotDriver (this package's protocol per part type) -> RobotComponent (like_keras, by
-robot_components) -> and above it all RobotPart (robotparts: the datasheet). This module is the last arrow.
-
-WHY reuse, never rewrite (Zach, 2026-12-10: "robot_drivers may know about like_keras ... gets the wrapping from
-robot_components"): the components themselves are robot_components' (ServoComponent, CameraComponent,
-RgbdCameraComponent, ConveyorComponent, HyperspectralCameraComponent, SwitchComponent, CanBusComponent: standard robot
-ports, the driver reached only through its protocol, diagnostics inside). A part type robot_components has no class for
-yet (gripper, encoder, compute, ...) falls back to like_keras' generated per-contract wrapper (`robot_components.hardware.part_component`), which passes the part's own answers on.
+What stays here, and why:
+- `contract_of(driver)` -> robot_drivers' own Contract (from `CONTRACTS`): plain Python, the outside's knowledge, and
+  callers check `contract_of(lamps) is SWITCH_LIGHT`.
+- `check_component(driver, contract)`: the D3 ruler the driver repos' tests call.
+- the lazy import: without the `component` extra, `import robot_drivers.component` still works and building a component
+  raises an ImportError naming the extra.
+Remove this module once no importer uses it (driver_moteus, driver_realsense, driver_hikrobot, driver_chnspec,
+driver_obsbot, driver_iot_relay, io-monitor, io-diagnostics).
 """
 
 from __future__ import annotations
@@ -27,12 +26,6 @@ from typing import Any
 from robot_models.interfaces.core import Contract
 
 from robot_drivers import CONTRACTS
-
-# WHY keys and class names, not the classes: importing this module must not need like_keras until a component is built.
-COMPONENT_CLASS = {"servo": "ServoComponent", "conveyor": "ConveyorComponent", "camera/rgb": "CameraComponent",
-                   "camera/rgbd": "RgbdCameraComponent", "camera/hyperspectral": "HyperspectralCameraComponent",
-                   "switch/light": "SwitchComponent", "can_bus": "CanBusComponent"}
-"""The robot_components class each outside's driver goes inside; any other key uses robot_components.hardware's generated wrapper."""
 
 
 def contract_of(driver: Any) -> Contract:
@@ -49,12 +42,14 @@ def contract_of(driver: Any) -> Contract:
 _EXTRA_HINT = "robot_drivers.component needs robot_components: pip install 'robot-drivers[component]'"
 
 
-def _robot_components(module: str = "robot_components") -> Any:
-    """`module` from robot_components, or an ImportError naming the extra that installs it."""
+def _registry() -> Any:
+    """robot_components.registry, or an ImportError naming the extra that installs it."""
     import importlib  # noqa: PLC0415
 
     try:
-        return importlib.import_module(module)
+        # WHY the package first: robot_components.registry may already be cached while the package itself is gone
+        importlib.import_module("robot_components")
+        return importlib.import_module("robot_components.registry")
     except ModuleNotFoundError as missing:
         if missing.name and missing.name.split(".")[0] == "robot_components":
             raise ImportError(_EXTRA_HINT) from missing
@@ -62,14 +57,10 @@ def _robot_components(module: str = "robot_components") -> Any:
 
 
 def component(driver: Any, contract: Contract | None = None, **options: Any) -> Any:
-    """`driver` inside the like_keras component of its part type. `options` go to the component (robot_components:
-    its Config fields; like_keras' wrapper: `robot`, `hz`)."""
+    """Deprecated: `robot_components.component(driver, contract, **options)`. WHY robot_drivers' own contract_of first:
+    a caller of this shim gets exactly the Contract it always got (robot_drivers.CONTRACTS), never a re-detection."""
     contract = contract_of(driver) if contract is None else contract
-    name = COMPONENT_CLASS.get(contract.key)
-    if name is None:
-        # WHY robot_components.hardware: like_keras.part moved there (like_keras A75, 7f7c62a).
-        return _robot_components("robot_components.hardware").part_component(driver, contract, **options)
-    return getattr(_robot_components(), name)(driver=driver, **options)
+    return _registry().component(driver, contract, **options)
 
 
 def check_component(driver: Any, contract: Contract) -> None:
@@ -77,13 +68,20 @@ def check_component(driver: Any, contract: Contract) -> None:
     diagnostics, after one update. Raises AssertionError naming what is missing."""
     part = component(driver, contract)
     out = part.update()
-    if contract.key in COMPONENT_CLASS:
+    if contract.key in _registry().COMPONENT_CLASS:
         state = out.current_state
         assert state is not None, f"{type(driver).__name__} in {type(part).__name__}: no current_state after an update"
         assert out.diagnostics is not None and out.diagnostics.level == "ok", (
             f"{type(driver).__name__} in {type(part).__name__}: diagnostics {out.diagnostics}")
     else:
         assert out.read is not None, f"{type(driver).__name__} in {type(part).__name__}: no read after an update"
+
+
+def __getattr__(name: str) -> Any:
+    """`COMPONENT_CLASS` is robot_components.registry's table, read on first use (lazy: the extra may be absent)."""
+    if name == "COMPONENT_CLASS":
+        return _registry().COMPONENT_CLASS
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 __all__ = ["COMPONENT_CLASS", "check_component", "component", "contract_of"]

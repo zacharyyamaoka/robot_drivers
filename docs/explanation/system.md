@@ -13,7 +13,7 @@ flowchart LR
     real["real backend<br/>(the device)"]
   end
   vendor --> protocol["RobotDriver<br/>robot_drivers: SERVO, CAMERA_*, ...<br/>+ the D0-D4 rulers"]
-  protocol --> component["RobotComponent<br/>robot_components / like_keras<br/>(robot_drivers.component)"]
+  protocol --> component["RobotComponent<br/>robot_components / like_keras<br/>(robot_components.component)"]
   component --> deployment[["deployment / system<br/>owns the hardware interface:<br/>shared world, bus, clock"]]
 ```
 <!-- --8<-- [end:diagram] -->

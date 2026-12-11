@@ -14,7 +14,7 @@ written here may change.
 ## Out
 
 - A verdict per rung: `DriverRulers` collects the D0-D4 tests for the spec (`robot_drivers.ladder.LEVELS`).
-- A like_keras component around the driver (`robot_drivers.component.component`).
+- A like_keras component around the driver: robot_components builds it (`robot_components.component`; `robot_drivers.component` is its deprecated shim).
 - A ledger row per declared driver (`robot-drivers status`).
 
 ## Refuses (and says why)

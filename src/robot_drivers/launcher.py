@@ -16,7 +16,7 @@ the name (like_keras.names, CONTRACT §15 A76); the driver provides one function
 A driver declares, on the `[[driver.match]]` it serves, ONE of (docs/peps/0006, amendment 2026-12-11):
 
     part = "driver_realsense:RealSenseCamera.from_device"   # (device: DeviceAddress) -> the driver; the default owner is
-                                                           # a one-component Deployment of robot_drivers.component(part)
+                                                           # a one-component Deployment of robot_components.component(part)
     owner = "driver_moteus_owner.launch:deployment"        # (device: DeviceAddress) -> an unstarted lk.Deployment, for a
                                                            # device with children (the fdcanusb: adapter -> boards)
 
@@ -507,7 +507,7 @@ def compose(repo: Path) -> None:
 
 # WHY these imports in the probe: they are what `serve` and the default wrapper import before the driver's code runs
 RUNNER_IMPORTS = ("robot_drivers.launcher", "like_keras", "like_keras.names", "robot_msgs.control")
-PART_IMPORTS = ("robot_drivers.component", "robot_drivers.switch", "robot_drivers.ideal")
+PART_IMPORTS = ("robot_components", "robot_drivers.switch", "robot_drivers.ideal")
 
 
 def probe_runner(repo: Path, targets: list[tuple[str, str]], *, python: list[str] | None = None,
@@ -620,14 +620,16 @@ def _target(dotted: str):
 
 
 def part_deployment(part, part_type: str, *, hz: float = 50.0):
-    """The default owner (PEP 0006 amendment): `part` (a driver) inside robot_drivers.component's like_keras component of
+    """The default owner (PEP 0006 amendment): `part` (a driver) inside robot_components' like_keras component of
     `part_type` (a CONTRACTS key), alone in a Deployment, every port exposed. WHY (Zach, 2026-12-11): "Shouldn't like Keras
     just have one thing it can support all components with?". WHY the type is given, never read from the part:
-    component() would otherwise call part.settings(), and a camera's opens its SDK while the owner is only being built."""
+    component() would otherwise call part.settings(), and a camera's opens its SDK while the owner is only being built.
+    WHY robot_components.component, lazily (PEP 0001 amendment 2026-12-11): the wrapping is robot_components' registry;
+    robot_drivers stays plain Python and imports like_keras only here, when an owner is built."""
     import like_keras as lk  # noqa: PLC0415
+    from robot_components import component  # noqa: PLC0415
 
     from robot_drivers import CONTRACTS  # noqa: PLC0415
-    from robot_drivers.component import component  # noqa: PLC0415
 
     box = component(part, contract=CONTRACTS[part_type])
     system = lk.System("owner")

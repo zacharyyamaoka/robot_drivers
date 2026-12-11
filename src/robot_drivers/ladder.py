@@ -13,7 +13,7 @@
 | D1 | our driver: robot_msgs <-> vendor types and back, the type's standard message set | the round trip | `test_d1_*` over `DriverSpec.messages` |
 | D2 | firmware twin: a recorded real session replays with every accept / reject / clamp identical (physics not compared) | the device's recorded replies | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
 | D2-twin | the twin runs on the STANDARD robot_models model of its part type, through the inner contract | robot_models' inner contract + conformance | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
-| D3 | a like_keras component: the driver inside robot_components' component of its type | the component's own ports | `test_d3_like_keras_component` (`robot_drivers.component`) |
+| D3 | a like_keras component: the driver inside robot_components' component of its type | the component's own ports | `test_d3_like_keras_component` (`robot_components.component`; `robot_drivers.component` is its deprecated shim) |
 | D4 | RobotDx: plug it in and every tab fills (State, Config, Log, Utilities, Command), device comms via like_keras | io-diagnostics' component subscriber | `test_d4_robotdx` (skipped only where io-diagnostics is not on the machine) |
 
 WHY one module (Zach, 2026-12-10): "we just make different protocols for the drivers and the acceptance tests for each
