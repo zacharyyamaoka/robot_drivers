@@ -185,6 +185,9 @@ class DriverRulers:
         assert subscriber.empty_fields(page, {**readings[0], "value": {}}), "an empty state filled the page: D4 cannot say no"
 
     def _codec(self):
+        if getattr(self.spec, "software_only", None):
+            # WHY a skip that names it, never a pass: a driver with no vendor layer has nothing for D1 to round-trip.
+            pytest.skip(f"D1 does not apply to {self.spec.name}: {self.spec.software_only}")
         if getattr(self.spec, "messages", None) is None:
             pytest.skip(f"{self.spec.name}: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)")
         return self.spec.messages

@@ -67,6 +67,10 @@ class DriverSpec:
       part type (``ladder.model_is_standard``): a part type with a standard inner seam and no ``inner`` fails D2-twin.
     - ``messages``: the driver's D1 layer (``ladder.MessageCodec``: robot_msgs <-> vendor types and back over samples of
       the type's standard messages), or None: the D1 rulers skip, saying so.
+    - ``software_only``: why this driver has no vendor layer at all (the generic and Ideal drivers: their firmware is
+      ours and speaks robot_msgs natively), or None. Set, D1 does not apply and its rulers skip with this reason; it
+      cannot be set beside ``messages``. WHY a declaration and not a codec (2026-12-11): a robot_msgs -> robot_msgs
+      identity codec would pass D1's round trip while judging nothing; the ladder says "does not apply" instead.
     """
 
     name: str
@@ -85,10 +89,14 @@ class DriverSpec:
     inner_change: Any = None
     inner_refused: Any = None
     messages: Any = None  # a robot_drivers.ladder.MessageCodec: the driver's D1 conversions, or None (D1 skips)
+    software_only: str | None = None  # why there is no vendor layer: D1 does not apply (never beside `messages`)
 
     def __post_init__(self) -> None:
         if TWIN not in self.parts:
             raise ValueError(f"{self.name}: parts must name a {TWIN!r} backend (the firmware twin); got {sorted(self.parts)}")
+        if self.software_only and self.messages is not None:
+            raise ValueError(f"{self.name}: a D1 codec (messages) and software_only ({self.software_only!r}) contradict: "
+                             "a driver with vendor types converts them; one without has nothing to convert")
         if self.inner is not None and self.inner_contract is None:
             inferred = INNER_SEAMS.get(self.contract.part_type)
             if inferred is None:

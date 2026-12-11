@@ -90,7 +90,7 @@ def test_d3_a_driver_that_publishes_nothing_fails():
 class TestGenericServoWithACodec(DriverRulers):
     """The whole ladder on the generic servo with the toy codec: every off-device level runs."""
 
-    spec = dataclasses.replace(SERVO_SPEC, messages=CODEC)
+    spec = dataclasses.replace(SERVO_SPEC, messages=CODEC, software_only=None)
 
 
 NO_TWIN_MODEL = DriverSpec("servo without its model", SERVO, parts={"twin": lambda: IdealServo("hinge")})
@@ -102,3 +102,24 @@ def test_a_driver_without_its_standard_model_fails_d2_twin():
 
     with pytest.raises(AssertionError, match="declare DriverSpec.inner"):
         Rulers().test_the_twin_runs_on_the_standard_model()
+
+
+def test_d1_does_not_apply_to_a_software_only_driver_and_says_why():
+    class Rulers(DriverRulers):
+        spec = SERVO_SPEC  # the generic servo: no vendor layer
+
+    with pytest.raises(pytest.skip.Exception, match="D1 does not apply to generic servo: no vendor types"):
+        Rulers().test_d1_messages_round_trip()
+
+
+def test_a_codec_beside_software_only_is_refused():
+    with pytest.raises(ValueError, match="contradict"):
+        dataclasses.replace(SERVO_SPEC, messages=CODEC)
+
+
+def test_a_driver_with_neither_still_skips_as_undeclared():
+    class Rulers(DriverRulers):
+        spec = NO_TWIN_MODEL
+
+    with pytest.raises(pytest.skip.Exception, match="no D1 codec declared yet"):
+        Rulers().test_d1_messages_round_trip()

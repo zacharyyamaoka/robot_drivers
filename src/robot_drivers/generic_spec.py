@@ -24,6 +24,10 @@ from robot_drivers.servo import SERVO, ServoSettings
 from robot_models.joint_model import RigidJointModel
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
+SOFTWARE_ONLY = ("no vendor types: its firmware is ours and speaks robot_msgs natively, so there is no robot_msgs <-> "
+                 "vendor conversion to round-trip (a vendor driver that extends it brings its codec)")
+"""Why D1 does not apply to the generic and Ideal drivers (DriverSpec.software_only)."""
+
 
 def rigid_hinge():
     """A fresh rigid joint (0.01 kg.m^2) behind JOINT_MODEL, named "hinge", ticking every 1 ms."""
@@ -41,6 +45,7 @@ SERVO_SPEC = DriverSpec(
     parts={"twin": lambda: GenericFOCDriver("hinge", model=rigid_hinge())},
     refused=ServoSettings(max_effort=20.0),  # above the board's effort_limit (10 N.m): refused, never clamped
     inner=rigid_hinge,
+    software_only=SOFTWARE_ONLY,
 )
 
 CAMERA_SPEC = DriverSpec(
@@ -49,6 +54,7 @@ CAMERA_SPEC = DriverSpec(
     parts={"twin": lambda: GenericCamera("front", model=ideal_lens(), kind="rgbd")},
     refused=CameraSettings(exposure_time=1.0),  # above max_exposure_time (0.1 s)
     inner=ideal_lens,
+    software_only=SOFTWARE_ONLY,
 )
 
-__all__ = ["CAMERA_SPEC", "SERVO_SPEC", "ideal_lens", "rigid_hinge"]
+__all__ = ["CAMERA_SPEC", "SERVO_SPEC", "SOFTWARE_ONLY", "ideal_lens", "rigid_hinge"]
