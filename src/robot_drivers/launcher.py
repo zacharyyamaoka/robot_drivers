@@ -794,8 +794,10 @@ def run_command(args) -> int:
     written, staged, sudo = install_rules()
     for path in written:
         print(f"wrote {path}")
-    print(f"staged the udev rules at {staged} ({sum(1 for line in staged.read_text().splitlines() if line.startswith('ACTION'))} "
-          "devices); installing them needs root, run this once yourself:")
+    text = staged.read_text().splitlines()
+    matches = sum(1 for line in text if line.startswith("# ") and ": usb:" in line)
+    print(f"staged the udev rules at {staged} ({sum(1 for line in text if line.startswith('ACTION'))} rules for {matches} "
+          "claimed USB ids); installing them needs root, run this once yourself:")
     print(sudo)
     return 0
 
