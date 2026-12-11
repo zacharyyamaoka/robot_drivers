@@ -9,7 +9,7 @@
 
 | level | what | oracle | ruler (in `DriverRulers`) |
 |---|---|---|---|
-| D0 | vendor only: the maker's SDK alone, no wrapping | the device | skipped: needs the device (the driver's own gated example) |
+| D0 | vendor only: the maker's SDK alone, no wrapping | the device | the gate runs the driver's examples/00_vendor_only.py on each claimed device plugged in (opt-in: `--hardware` / `ROBOT_DRIVERS_HARDWARE=1`; `robot_drivers.vendor_only`) |
 | D1 | our driver: robot_msgs <-> vendor types and back, the type's standard message set | the round trip | `test_d1_*` over `DriverSpec.messages` |
 | D2 | firmware twin: a recorded real session replays with every accept / reject / clamp identical (physics not compared) | the device's recorded replies | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
 | D2-twin | the twin runs on the STANDARD robot_models model of its part type, through the inner contract | robot_models' inner contract + conformance | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
@@ -49,7 +49,8 @@ class Level:
 
 LEVELS: tuple[Level, ...] = (
     Level("D0", "vendor only", "the maker's SDK alone, no wrapping", "the device",
-          "the driver's own gated example (examples/00_vendor_only.py)", off_device=False),
+          "the driver's own gated example (examples/00_vendor_only.py), run on each claimed device plugged in now "
+          "(robot_drivers.vendor_only; opt-in: robot-drivers status --run --hardware)", off_device=False),
     Level("D1", "our driver", "robot_msgs <-> the vendor's types and back, for the part type's standard messages",
           "the round trip", "test_d1_messages_round_trip, test_d1_covers_the_standard_messages, "
           "test_d1_a_lossy_codec_fails", off_device=True),

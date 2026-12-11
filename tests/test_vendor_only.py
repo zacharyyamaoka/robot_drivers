@@ -134,3 +134,14 @@ def test_the_capture_node_is_the_video_node_with_index_0(tmp_path):
         node.mkdir(parents=True)
         (node / "index").write_text(index + "\n")
     assert vendor_only.nodes(folder, tmp_path)["video"] == "/dev/video10"
+
+
+def test_check_names_a_vendor_only_table_it_does_not_understand(tmp_path):
+    from robot_drivers.registry import strict_load
+
+    path = repo(tmp_path)
+    toml = path / "robot-driver.toml"
+    toml.write_text(toml.read_text().replace('script = "examples/00_vendor_only.py"', 'script = "examples/missing.py"\nscrpit = 1'))
+    declarations, problems = strict_load(path)
+    assert any("scrpit" in problem for problem in problems), problems
+    assert any("missing.py" in problem for problem in problems), problems

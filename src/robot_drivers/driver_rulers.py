@@ -23,7 +23,8 @@ pytest then collects, for that driver:
   on its part type's standard robot_models model: no ``inner`` for a servo or a camera is a FAIL), ``test_d1_*`` (the
   message round trip, when the spec declares ``messages``), ``test_d3_like_keras_component`` (the twin inside its
   type's like_keras component, ``robot_drivers.component``), ``test_d4_robotdx`` (RobotDx's component subscriber reads that
-  component through its exposed like_keras ports and every field of the type's page fills), and D0 skipped (device only).
+  component through its exposed like_keras ports and every field of the type's page fills), and D0, which runs the driver's
+  examples/00_vendor_only.py on its plugged devices only when ROBOT_DRIVERS_HARDWARE=1 (``robot_drivers.vendor_only``).
 
 WHY a base class and not an auto-loaded plugin: nothing runs in a package that did not ask for it, and the driver's
 own file names its spec in one line. The oracle for the replay is the device's recorded replies, never the twin's code.
@@ -123,8 +124,23 @@ class DriverRulers:
 
     # ---------------------------------------------------------------- the D-ladder (robot_drivers.ladder)
 
-    def test_d0_vendor_only(self):
-        pytest.skip(f"D0 ({LEVEL['D0'].what}) needs the device: {LEVEL['D0'].ruler}")
+    def test_d0_vendor_only(self, request):
+        # WHY the same cell as the gate's (robot_drivers.vendor_only): run by hand with ROBOT_DRIVERS_HARDWARE=1 outside the
+        # no-device sandbox, this runs the driver's examples/00_vendor_only.py on each device it claims that is plugged in
+        # and fails on a non-zero exit; anywhere else (CI, the docs build, the gate's sandboxed pytest) it skips and says why.
+        from robot_drivers import registry, vendor_only  # noqa: PLC0415
+
+        if not vendor_only.enabled_by_env():
+            pytest.skip(f"D0 ({LEVEL['D0'].what}) needs the device: opt in with {vendor_only.ENV}=1 ({LEVEL['D0'].ruler})")
+        repo = next((folder for folder in Path(request.path).resolve().parents
+                     if (folder / registry.DECLARATION).is_file()), None)
+        declaration = next((d for d in registry.load(repo) if d.name == self.spec.name), None) if repo else None
+        if declaration is None:
+            pytest.skip(f"D0: no robot-driver.toml declares {self.spec.name} above {request.path}")
+        cell = vendor_only.cell(declaration, enabled=True)
+        if cell.status in ("skip", "not declared"):
+            pytest.skip(f"D0: {'; '.join(cell.reasons)}")
+        assert cell.status == "pass", "\n".join(cell.reasons)
 
     def test_the_twin_runs_on_the_standard_model(self):
         # WHY a FAIL, not a skip (Zach, 2026-12-10): every robot driver MUST have a twin backend, and that twin always
