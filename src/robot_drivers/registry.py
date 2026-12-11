@@ -82,8 +82,11 @@ ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / "docs" / "registry" / "ledger.json"
 DECLARATION = "robot-driver.toml"
 SCHEMAS = ("robot-driver/1", "robot-driver/2")
-DRIVER_FIELDS = ("name", "part_types", "rulers", "backend", "rungs", "match", "utility", "vendor_only")
-VENDOR_ONLY_FIELDS = ("script", "extra", "args", "env", "shares_device", "timeout_s")
+DRIVER_FIELDS = ("name", "part_types", "rulers", "backend", "rungs", "match", "utility")
+VENDOR_ONLY_FIELDS = ("driver", "script", "extra", "args", "env", "shares_device", "timeout_s")
+# WHY a top-level [[vendor_only]] and not a [driver.vendor_only] field (2026-12-11): an older robot_drivers' `check`
+# refuses any unknown [[driver]] field, and the launcher's deploy runs that check, so a driver declaring D0 inside its
+# [[driver]] went red on a runner one commit behind. Older readers ignore an unknown top-level table.
 PROBE = Path(__file__).with_name("discovery_probe.py")
 NO_DEVICE = ["/usr/bin/python3", "-I", "/home/bam/arm_motion_bench/scripts/no_device_run.py", "--"]
 
@@ -114,7 +117,7 @@ class Declaration:
     matches: tuple[Match, ...] = ()
     schema: str = "robot-driver/1"
     utilities: tuple[devices.Utility, ...] = ()  # reserved, optional [[driver.utility]] (shape-checked only)
-    vendor_only: dict | None = None  # optional [driver.vendor_only]: how D0 runs its examples/00_vendor_only.py (vendor_only.py)
+    vendor_only: dict | None = None  # optional top-level [[vendor_only]]: how D0 runs its examples/00_vendor_only.py (vendor_only.py)
 
 
 @dataclass
@@ -156,8 +159,19 @@ def load(repo: Path) -> list[Declaration]:
                                  rulers=entry["rulers"], backend=entry.get("backend", "twin"),
                                  rungs=dict(entry.get("rungs", {})), matches=matches, schema=schema,
                                  utilities=_utilities(entry),
-                                 vendor_only=dict(entry["vendor_only"]) if isinstance(entry.get("vendor_only"), dict) else None))
+                                 vendor_only=vendor_only_of(data, entry["name"])))
     return found
+
+
+def vendor_only_of(data: dict, name: str) -> dict | None:
+    """The top-level ``[[vendor_only]]`` table for driver `name`: the one naming it in ``driver``, else the one naming
+    no driver when the file declares exactly one ``[[driver]]``."""
+    tables = [item for item in data.get("vendor_only", []) if isinstance(item, dict)]
+    named = [item for item in tables if item.get("driver") == name]
+    if named:
+        return dict(named[0])
+    unnamed = [item for item in tables if "driver" not in item]
+    return dict(unnamed[0]) if unnamed and len(data.get("driver", [])) == 1 else None
 
 
 def _utilities(entry: dict) -> tuple[Utility, ...]:
@@ -359,21 +373,28 @@ def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
     entries = data.get("driver")
     if not isinstance(entries, list) or not entries:
         return [], [*problems, f"{DECLARATION} declares no [[driver]]: an empty declaration registers nothing"]
+    vendor = data.get("vendor_only", [])
+    names = [entry.get("name") for entry in entries if isinstance(entry, dict)]
+    for index, item in enumerate(vendor if isinstance(vendor, list) else [vendor]):
+        where = f"[[vendor_only]] #{index + 1}"
+        if not isinstance(item, dict):
+            problems.append(f"{where} must be a table ([[vendor_only]])")
+            continue
+        if strange := sorted(set(item) - set(VENDOR_ONLY_FIELDS)):
+            problems.append(f"{where}: unknown field(s) {strange} (known: {list(VENDOR_ONLY_FIELDS)})")
+        if "driver" in item and item["driver"] not in names:
+            problems.append(f"{where}: driver {item['driver']!r} is no [[driver]] of this file ({names})")
+        elif "driver" not in item and len(names) != 1:
+            problems.append(f"{where}: name its driver (driver = ...): this file declares {len(names)} drivers")
+        script = item.get("script", "examples/00_vendor_only.py")
+        if not (Path(repo) / script).is_file():
+            problems.append(f"{where}: script {script} does not exist")
     declarations = []
     for index, entry in enumerate(entries):
         where = f"[[driver]] #{index + 1}" + (f" ({entry['name']})" if isinstance(entry.get("name"), str) else "")
         unknown = sorted(set(entry) - set(DRIVER_FIELDS))
         if unknown:
             problems.append(f"{where}: unknown field(s) {unknown} (known: {list(DRIVER_FIELDS)})")
-        vendor = entry.get("vendor_only")
-        if vendor is not None and not isinstance(vendor, dict):
-            problems.append(f"{where}: vendor_only must be a table ([driver.vendor_only])")
-        elif vendor is not None:
-            if strange := sorted(set(vendor) - set(VENDOR_ONLY_FIELDS)):
-                problems.append(f"{where}: [driver.vendor_only] unknown field(s) {strange} (known: {list(VENDOR_ONLY_FIELDS)})")
-            if not (Path(repo) / vendor.get("script", "examples/00_vendor_only.py")).is_file():
-                problems.append(f"{where}: [driver.vendor_only] script {vendor.get('script', 'examples/00_vendor_only.py')} "
-                                "does not exist")
         missing = [name for name in ("name", "part_types", "rulers") if name not in entry]
         if missing:
             problems.append(f"{where}: missing {missing}")
@@ -411,7 +432,7 @@ def strict_load(repo: Path) -> tuple[list[Declaration], list[str]]:
                                   rulers=entry["rulers"], backend=entry.get("backend", "twin"),
                                   rungs=dict(entry.get("rungs", {})), matches=tuple(matches), schema=str(schema),
                                   utilities=_utilities(entry),
-                                  vendor_only=dict(vendor) if isinstance(vendor, dict) else None)
+                                  vendor_only=vendor_only_of(data, entry["name"]))
         problems += [f"{where}: {problem}" for problem in lint(declaration)]
         declarations.append(declaration)
     return declarations, problems
