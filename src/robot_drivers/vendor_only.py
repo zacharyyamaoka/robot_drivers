@@ -5,7 +5,8 @@ each device that driver claims and that is plugged in now; the rung passes only 
 
 A driver says how its script reaches one device in its robot-driver.toml (decentralized, like its [[driver.match]])::
 
-    [driver.vendor_only]
+    [[vendor_only]]                         # top level, beside [[driver]]
+    driver = "driver_moteus"                # which [[driver]] (optional when the file declares one)
     script = "examples/00_vendor_only.py"   # the default
     extra = "real"                          # the optional-dependency group holding the vendor SDK (str or list)
     args = ["--fdcanusb", "{tty}"]          # {tty} {video} {serial} {port} {key}: filled from the plugged device
@@ -20,6 +21,7 @@ only when asked (``ROBOT_DRIVERS_HARDWARE=1`` / ``--hardware``), never inside th
 first; two openers of one fdcanusb corrupt each other's frames). Otherwise it skips and says why.
 WHY by the registry's own match (``devices.best_claim``): the device D0 runs on is the one the driver claims, the same
 answer ``robot-drivers match`` and the launcher give.
+WHY top level (registry.VENDOR_ONLY_FIELDS): an older robot_drivers' check refuses unknown [[driver]] fields.
 """
 
 from __future__ import annotations
@@ -135,10 +137,10 @@ def cell(declaration: Declaration, *, enabled: bool | None = None, sysfs_root: s
          interpreter: list[str] | None = None,
          holders: Callable[[list[str]], dict[str, list[int]]] = open_holders) -> Cell:
     """The D0 cell of one driver: pass (every claimed plugged device's run exited 0), fail (any exited non-zero or timed
-    out), skip (not asked, sandboxed, nothing plugged, every device held), or not declared (no [driver.vendor_only])."""
+    out), skip (not asked, sandboxed, nothing plugged, every device held), or not declared (no [[vendor_only]])."""
     spec = declaration.vendor_only
     if spec is None:
-        return Cell("not declared", [f"{declaration.name} declares no [driver.vendor_only] in robot-driver.toml"])
+        return Cell("not declared", [f"{declaration.name} declares no [[vendor_only]] in robot-driver.toml"])
     if enabled is None:
         enabled = enabled_by_env()
     if not enabled:

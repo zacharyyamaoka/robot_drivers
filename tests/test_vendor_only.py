@@ -32,10 +32,10 @@ key = "usb:1209:2323"
 manufacturer = "mjbots"
 product = "fdcanusb"
 contract = "can_bus"
-{vendor_only}
-"""
+{vendor_only}"""
 VENDOR_ONLY = """
-[driver.vendor_only]
+[[vendor_only]]
+driver = "driver_fake"
 script = "examples/00_vendor_only.py"
 args = ["--fdcanusb", "{tty}", "--serial", "{serial}"]
 env = { FAKE_REAL = "1" }
@@ -153,3 +153,15 @@ def test_an_owner_holding_the_usbfs_node_counts_as_holding_the_device(tmp_path):
     (folder / "busnum").write_text("6\n")
     (folder / "devnum").write_text("2\n")
     assert vendor_only.all_nodes(folder) == ["/dev/video2", "/dev/bus/usb/006/002"]  # librealsense opens the usbfs node
+
+
+def test_an_older_robot_drivers_check_accepts_the_declaration(tmp_path):
+    """The D0 table sits beside [[driver]], never in it: an older check refuses unknown [[driver]] fields (the realsense
+    deploy went red on a runner at 0bde280), and an older reader ignores an unknown top-level table."""
+    import tomllib
+
+    from robot_drivers.registry import DRIVER_FIELDS
+
+    data = tomllib.loads((repo(tmp_path) / "robot-driver.toml").read_text())
+    old_fields = ("name", "part_types", "rulers", "backend", "rungs", "match", "utility")  # 0bde280's DRIVER_FIELDS
+    assert set(data["driver"][0]) <= set(old_fields) and set(DRIVER_FIELDS) == set(old_fields)
