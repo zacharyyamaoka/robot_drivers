@@ -4,7 +4,12 @@
 robot-drivers status                                  # the last ledger, one block per driver
 robot-drivers status --json                           # the ledger itself (docs/registry/ledger.json)
 robot-drivers status --run --hardware-off 2026-12-11  # run every declared driver's rulers now; rig rungs read "hardware off"
+robot-drivers check [<repo> ...]                      # the gate: exit 1 on any wrong declaration (no repo = every driver)
+robot-drivers add <repo> --from-device 1-3            # write a [[driver.match]] for a plugged device (sysfs only)
+robot-drivers match [<device> ...]                    # which driver claims each plugged device, and how strongly
 ```
+
+Adding a device and updating a driver have one path each: [Add a new device, update a driver](add-a-device.md).
 
 `--run` reads every `~/*/robot-driver.toml`, runs each driver's declared rulers in its own environment with this
 package on top, behind the no-device sandbox, and writes the ledger the [registry page](../registry/index.md) shows.

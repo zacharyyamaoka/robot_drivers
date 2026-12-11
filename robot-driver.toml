@@ -1,5 +1,6 @@
 # This repo's own drivers, as the registry reads every driver repo's robot-driver.toml (robot_drivers.registry).
-schema = "robot-driver/1"
+# robot_drivers PEP 0005: schema 2; these stock drivers are software, so they claim no device ([[driver.match]]).
+schema = "robot-driver/2"
 
 [[driver]]
 name = "generic servo"

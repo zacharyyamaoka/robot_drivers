@@ -27,6 +27,7 @@ nav:
       - how-to/index.md
       - Adopt the ladder in a driver: how-to/adopt-the-ladder.md
       - Wrap a driver as a component: how-to/component.md
+      - Add a new device, update a driver: how-to/add-a-device.md
       - Read the registry: how-to/registry-cli.md
   - Reference:
       - reference/index.md

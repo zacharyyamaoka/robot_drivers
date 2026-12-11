@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from robot_drivers.registry import Declaration, cells_of, discover, lint, main, rung_of
+from robot_drivers.registry import Declaration, cells_of, lint, load, main, rung_of
 
 REPO = Path(__file__).resolve().parents[1]
 DRIVER = Declaration(REPO, "a driver", ("servo",), "tests/test_stock_driver_ladder.py::TestIdealServo")
@@ -53,7 +53,8 @@ def test_lint_names_what_the_repo_does_not_back_up():
 
 
 def test_this_repo_declares_its_stock_drivers():
-    names = {d.name for d in discover([REPO.parent]) if d.repo == REPO}
+    # WHY load(REPO), not discover(REPO.parent): discover skips a worktree (its .git is a file), and this may run in one
+    names = {d.name for d in load(REPO)}
     assert names == {"generic servo", "generic camera", "ideal servo", "ideal camera"}
 
 

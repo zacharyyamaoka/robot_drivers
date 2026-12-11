@@ -8,6 +8,7 @@ properties:
   driver: { displayName: Driver }
   part_types: { displayName: Part types }
   backend: { displayName: Proven on }
+  D_plug: { displayName: D-plug claims its device }
   D0: { displayName: D0 vendor only }
   D1: { displayName: D1 msgs round trip }
   D2: { displayName: D2 firmware twin }
@@ -19,4 +20,4 @@ properties:
 views:
   - type: table
     name: Ladder
-    order: [driver, part_types, backend, D0, D1, D2, D2_inner, D3, D4, ran_at, commit]
+    order: [driver, part_types, backend, D_plug, D0, D1, D2, D2_inner, D3, D4, ran_at, commit]

@@ -22,6 +22,7 @@ Regenerate: `robot-drivers status --run` (the [CLI](../how-to/registry-cli.md));
 
 | Rung | What | Ruler |
 |---|---|---|
+| D-plug | claims its device when plugged: each recorded device (`tests/data/plugged/*/`, sysfs files) is claimed by exactly this driver, strongly, and a same-ids stranger is not | `robot-drivers check` ([PEP 0005](../peps/0005-a-driver-registers-its-devices-as-static-driver.md)), hardware-free |
 | D0 | the maker's SDK alone, on the device | the driver's own gated example (needs the rig) |
 | D1 | robot_msgs <-> vendor types and back, the type's standard messages | `test_d1_*` over `DriverSpec.messages` |
 | D2 | the firmware twin replays recorded real sessions identically | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
