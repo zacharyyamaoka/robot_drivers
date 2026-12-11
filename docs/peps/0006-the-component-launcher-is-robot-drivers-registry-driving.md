@@ -442,3 +442,26 @@ branch. A dev checkout is not a safe thing to launch from: peers switch branches
 - Still from a checkout: robot_drivers itself (the unit's `ExecStart` is `~/robot_drivers/.venv`) and the like_keras /
   robot_components source trees it puts first on the owner's `PYTHONPATH`. Pinning those is the next step if they bite.
 
+### 2026-12-11 · No-serial devices start too; every claimed device's nodes are plugdev 0660
+
+Supersedes item 2's "only a device with a serial starts on plug-in". The OBSBOT Tiny 4K has no USB serial
+(`usb:3564:fef4@<port>`) and is one of the three target devices.
+
+- **A second start rule per match, `ATTR{serial}==""`**, with the instance `usb:<vid>:<pid>:port<busnum>_<devpath>`
+  (from `$attr{busnum}` / `$attr{devpath}`); `launcher.name_of_instance` reads it back as the device name
+  `usb:<vid>:<pid>@<bus>-<devpath>` (the socket and lock name), and `unit_instance` writes it, so a plug and a `launch`
+  start the same unit. WHY not `port-$kernel` (the coordinator's first spelling): systemd turns `-` into `/` in `%I`, and
+  the `/dev/lk/<instance>` alias's device unit escapes `-` as `\x2d`, so `lk-plug@`'s `BindsTo=dev-lk-%i.device` would
+  name a unit that never appears (`tests/test_udev_rules.py` checks both with `systemd-escape`). Serial devices are
+  unchanged.
+- **Node permissions in the same file**: for every claimed USB device, `GROUP="plugdev", MODE="0660"` on the USB device
+  node, its ttys and its video4linux nodes (ATTRS on the parent's vid:pid and strings), and `ID_MM_DEVICE_IGNORE` on its
+  ttys so ModemManager never probes them. WHY plugdev, not `uaccess`: a headless user service has no seat (`bam` is in
+  plugdev, not dialout); WHY here: the fdcanusb's tty is 0666 today only through a separately installed
+  `70-fdcanusb.rules`.
+- **The sudo line gains a trigger** so already-plugged devices get the permissions now:
+  `sudo install -m 0644 ~/.config/robot_drivers/90-lk-owner.rules /etc/udev/rules.d/90-lk-owner.rules && sudo udevadm
+  control --reload && sudo udevadm trigger --subsystem-match=usb --subsystem-match=tty --subsystem-match=video4linux
+  --action=add`. An owner still starts only on a device's first activation (`systemd.device(5)`), so a device plugged
+  before the rules needs a replug or `robot-drivers launch`.
+
