@@ -1,3 +1,5 @@
 # How-to guides
 
-Recipes that reach one goal each. One page per goal; the title is the goal ("Highlight a quote in a PDF").
+- [Adopt the ladder in a driver](adopt-the-ladder.md): one test file gives a driver package every rung.
+- [Wrap a driver as a component](component.md): the D3 rung, by one call.
+- [Read the registry](registry-cli.md): every driver's ladder, from the CLI or the page.

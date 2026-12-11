@@ -1,0 +1,26 @@
+# This repo's own drivers, as the registry reads every driver repo's robot-driver.toml (robot_drivers.registry).
+schema = "robot-driver/1"
+
+[[driver]]
+name = "generic servo"
+part_types = ["servo"]
+rulers = "tests/test_stock_driver_ladder.py::TestGenericServo"
+backend = "twin"
+
+[[driver]]
+name = "generic camera"
+part_types = ["camera/rgbd"]
+rulers = "tests/test_stock_driver_ladder.py::TestGenericCamera"
+backend = "twin"
+
+[[driver]]
+name = "ideal servo"
+part_types = ["servo"]
+rulers = "tests/test_stock_driver_ladder.py::TestIdealServo"
+backend = "twin"
+
+[[driver]]
+name = "ideal camera"
+part_types = ["camera/rgbd"]
+rulers = "tests/test_stock_driver_ladder.py::TestIdealCamera"
+backend = "twin"

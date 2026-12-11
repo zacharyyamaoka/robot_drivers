@@ -1,0 +1,564 @@
+{
+  "schema": "robot-drivers-ledger/1",
+  "generated_at": "2026-12-11T03:34:36+00:00",
+  "hardware": "off (until 2026-12-11)",
+  "rungs": [
+    "D0",
+    "D1",
+    "D2",
+    "D2-inner",
+    "D3",
+    "D4"
+  ],
+  "rung_titles": {
+    "D0": "vendor only",
+    "D1": "our driver (msgs round trip)",
+    "D2": "firmware twin (replay)",
+    "D2-inner": "twin on the standard model",
+    "D3": "like_keras component",
+    "D4": "RobotDx"
+  },
+  "drivers": [
+    {
+      "name": "driver_computer",
+      "repo": "/home/bam/driver_computer",
+      "commit": "1fb9f0c",
+      "part_types": [
+        "compute",
+        "cpu",
+        "memory",
+        "gpu",
+        "fan",
+        "disk",
+        "network_interface"
+      ],
+      "backend": "real",
+      "rulers": "tests/test_conformance.py",
+      "ran_at": "2026-12-11T03:34:17+00:00",
+      "command": "uv run --project /home/bam/driver_computer --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpuqy8vvm8/junit.xml tests/test_conformance.py",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "not declared",
+          "reasons": [],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0
+        },
+        "D1": {
+          "status": "not declared",
+          "reasons": [],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0
+        },
+        "D2": {
+          "status": "fail",
+          "reasons": [
+            "test_conformance[this machine Pci(slot='0000:01:00.0')]: AssertionError: [('no_threads', 'LookupError: pci:0000:01:00.0 is not in this sample (unplugged, or its reading failed)'), ('lifecycle...ingproxy({}))\"), ('dry_run', 'LookupError: pci:0000:01:00.0 is not in this sample (unplugged, or its reading failed)')]",
+            "test_parts_on_one_reader_share_its_pass_and_wait_out_its_window: LookupError: pci:0000:01:00.0 is not in this sample (unplugged, or its reading failed)"
+          ],
+          "passed": 37,
+          "failed": 2,
+          "skipped": 0
+        },
+        "D2-inner": {
+          "status": "not declared",
+          "reasons": [],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0
+        },
+        "D3": {
+          "status": "not declared",
+          "reasons": [],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "not declared",
+          "reasons": [],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0
+        }
+      }
+    },
+    {
+      "name": "driver_moteus",
+      "repo": "/home/bam/driver_moteus",
+      "commit": "63bd74f",
+      "part_types": [
+        "servo"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_driver_rulers.py::TestMoteusDriverRulers",
+      "ran_at": "2026-12-11T03:34:24+00:00",
+      "command": "uv run --project /home/bam/driver_moteus --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpr2q8jnqn/junit.xml tests/test_driver_rulers.py::TestMoteusDriverRulers",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "moteus firmware twin (r4.11 CAN 11 image): no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 18,
+          "failed": 0,
+          "skipped": 2
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: servo_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, set_state"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "name": "driver_obsbot",
+      "repo": "/home/bam/driver_obsbot",
+      "commit": "1e534b0",
+      "part_types": [
+        "camera/rgb"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_driver_rulers.py::TestObsbotRulers",
+      "ran_at": "2026-12-11T03:34:26+00:00",
+      "command": "uv run --project /home/bam/driver_obsbot --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmpc8a9qzhq/junit.xml tests/test_driver_rulers.py::TestObsbotRulers",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "driver_obsbot: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 18,
+          "failed": 0,
+          "skipped": 2
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "name": "driver_realsense",
+      "repo": "/home/bam/driver_realsense",
+      "commit": "de2f909",
+      "part_types": [
+        "camera/rgbd"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_driver_rulers.py::TestRealSenseRulers",
+      "ran_at": "2026-12-11T03:34:30+00:00",
+      "command": "uv run --project /home/bam/driver_realsense --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmphj1g0hnt/junit.xml tests/test_driver_rulers.py::TestRealSenseRulers",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "driver_realsense: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 18,
+          "failed": 0,
+          "skipped": 2
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: rgbd_camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info, depth"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "name": "generic servo",
+      "repo": "/home/bam/robot_drivers",
+      "commit": "6775962+dirty",
+      "part_types": [
+        "servo"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_stock_driver_ladder.py::TestGenericServo",
+      "ran_at": "2026-12-11T03:34:32+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp4b1fxcp8/junit.xml tests/test_stock_driver_ladder.py::TestGenericServo",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "generic servo: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [
+            "generic servo: no replay bundle declared yet",
+            "generic servo: no recorded session to doctor and no doctored_replay given"
+          ],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 4
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: servo_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, set_state"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "name": "generic camera",
+      "repo": "/home/bam/robot_drivers",
+      "commit": "6775962+dirty",
+      "part_types": [
+        "camera/rgbd"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_stock_driver_ladder.py::TestGenericCamera",
+      "ran_at": "2026-12-11T03:34:33+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp31g5q_bn/junit.xml tests/test_stock_driver_ladder.py::TestGenericCamera",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "generic rgbd camera: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [
+            "generic rgbd camera: no replay bundle declared yet",
+            "generic rgbd camera: no recorded session to doctor and no doctored_replay given"
+          ],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 4
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 15,
+          "failed": 0,
+          "skipped": 4
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: rgbd_camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info, depth"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "name": "ideal servo",
+      "repo": "/home/bam/robot_drivers",
+      "commit": "6775962+dirty",
+      "part_types": [
+        "servo"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_stock_driver_ladder.py::TestIdealServo",
+      "ran_at": "2026-12-11T03:34:35+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmph0g9zf07/junit.xml tests/test_stock_driver_ladder.py::TestIdealServo",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "ideal servo: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [
+            "ideal servo: no replay bundle declared yet",
+            "ideal servo: no recorded session to doctor and no doctored_replay given"
+          ],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 4
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: servo_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, set_state"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    },
+    {
+      "name": "ideal camera",
+      "repo": "/home/bam/robot_drivers",
+      "commit": "6775962+dirty",
+      "part_types": [
+        "camera/rgbd"
+      ],
+      "backend": "twin",
+      "rulers": "tests/test_stock_driver_ladder.py::TestIdealCamera",
+      "ran_at": "2026-12-11T03:34:36+00:00",
+      "command": "uv run --project /home/bam/robot_drivers --frozen --with-editable /home/bam/robot_drivers python -m pytest -q -p no:cacheprovider -rs --junitxml=/tmp/tmp1map6_ib/junit.xml tests/test_stock_driver_ladder.py::TestIdealCamera",
+      "exit_code": 1,
+      "lint": [],
+      "cells": {
+        "D0": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        },
+        "D1": {
+          "status": "skip",
+          "reasons": [
+            "ideal rgbd camera: no D1 codec declared yet (DriverSpec.messages, a ladder.MessageCodec)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 3
+        },
+        "D2": {
+          "status": "pass",
+          "reasons": [
+            "ideal rgbd camera: no replay bundle declared yet",
+            "ideal rgbd camera: no recorded session to doctor and no doctored_replay given"
+          ],
+          "passed": 16,
+          "failed": 0,
+          "skipped": 4
+        },
+        "D2-inner": {
+          "status": "pass",
+          "reasons": [],
+          "passed": 15,
+          "failed": 0,
+          "skipped": 4
+        },
+        "D3": {
+          "status": "fail",
+          "reasons": [
+            "test_d3_like_keras_component: AttributeError: rgbd_camera_component has no port or member 'health'; its ports: set_config, request, control, current_state, current_config, diagnostics, status, response, camera_info, depth"
+          ],
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0
+        },
+        "D4": {
+          "status": "skip",
+          "reasons": [
+            "hardware off (until 2026-12-11)"
+          ],
+          "passed": 0,
+          "failed": 0,
+          "skipped": 1
+        }
+      }
+    }
+  ]
+}

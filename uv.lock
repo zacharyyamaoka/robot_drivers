@@ -539,10 +539,9 @@ requires-dist = [
     { name = "pyperf", marker = "extra == 'test'", specifier = ">=2.6" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
     { name = "rerun-sdk", marker = "extra == 'rerun'", specifier = ">=0.24" },
-    { name = "robot-msgs", marker = "extra == 'robot'", editable = "../robot_msgs" },
     { name = "ruff", marker = "extra == 'test'", specifier = ">=0.8" },
 ]
-provides-extras = ["robot", "wire", "dora", "rerun", "test"]
+provides-extras = ["wire", "dora", "rerun", "test"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "robot-msgs", editable = "../robot_msgs" }]
@@ -1491,7 +1490,7 @@ docs = [
 
 [[package]]
 name = "robot-models-lib"
-version = "0.9.2"
+version = "0.10.0"
 source = { editable = "/home/bam/robot_models" }
 dependencies = [
     { name = "numpy" },

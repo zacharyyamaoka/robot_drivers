@@ -5,6 +5,22 @@ written here may change.
 
 ## In
 
+- A **driver**: any object answering one part type's protocol (`robot_drivers.Servo`, `Camera`, ...): `read()`,
+  `command()` for an actuator, `status()`, `diagnostics()`, `settings()` / `configure()`, `utilities()` / `run()`,
+  `close()` (robot_models PEP 0005, now here).
+- A **`DriverSpec`**: the driver as the rulers see it: its contract, a factory per backend (`"twin"` required), its
+  recorded sessions, the standard model its twin runs on (`inner`), its D1 codec (`messages`).
+
 ## Out
 
+- A verdict per rung: `DriverRulers` collects the D0-D4 tests for the spec (`robot_drivers.ladder.LEVELS`).
+- A like_keras component around the driver (`robot_drivers.component.component`).
+- A ledger row per declared driver (`robot-drivers status`).
+
 ## Refuses (and says why)
+
+- A `DriverSpec` with no `"twin"` backend (ValueError at construction): every driver has a twin.
+- A servo or camera driver whose twin does not run on the standard robot_models model of its type
+  (`test_the_twin_runs_on_the_standard_model` FAILS, naming what to declare).
+- A codec that loses a field of a standard message (`test_d1_*` FAILS, naming the sample).
+- Pointing the conformance suite at a part that is not `simulated` for any check that moves, interrupts or changes it.

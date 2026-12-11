@@ -1,8 +1,8 @@
 # WHY MkDocs Material (Zach, 2026-12-10): the generic look every package shares; move to Zensical (reads this file)
 # once it is out of beta and runs plugins (mkdocs-gallery). Tabs = the four kinds of docs (Diátaxis) + the gallery.
 site_name: robot-drivers
-site_url: https://zacharyyamaoka.github.io/robot-drivers/
-repo_url: https://github.com/zacharyyamaoka/robot-drivers
+site_url: https://robot-drivers.zacharyyamaoka.com/
+repo_url: https://github.com/zacharyyamaoka/robot_drivers
 edit_uri: edit/main/docs/
 theme:
   name: material
@@ -18,8 +18,16 @@ nav:
   - Home: index.md
   - Tutorial: tutorial/index.md
   - Gallery: gallery/
-  - How-to: how-to/index.md
-  - Reference: reference/index.md
+  - How-to:
+      - how-to/index.md
+      - Adopt the ladder in a driver: how-to/adopt-the-ladder.md
+      - Wrap a driver as a component: how-to/component.md
+      - Read the registry: how-to/registry-cli.md
+  - Reference:
+      - reference/index.md
+      - Driver registry: registry/index.md
+      - The D-ladder: reference/ladder.md
+      - Component: reference/component.md
   - Explanation:
       - explanation/index.md
       - System: explanation/system.md
@@ -31,6 +39,7 @@ hooks:
   - tools/mkdocs_hooks/decisions.py
   - tools/mkdocs_hooks/domain_model.py
   - tools/mkdocs_hooks/gallery_cards.py
+  - tools/mkdocs_hooks/registry.py
 extra_css:
   - stylesheets/extra.css
 extra_javascript:

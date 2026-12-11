@@ -16,6 +16,10 @@ requires-python = ">=3.12"
 # by that module, so `import robot_drivers` never loads like_keras.
 dependencies = ["robot-models-lib>=0.9.2", "robot-msgs>=0.34.0", "numpy>=1.26", "robot-components>=0.1.0"]
 
+[project.scripts]
+# The driver registry: every declared driver's D-ladder from real runs (robot_drivers.registry).
+robot-drivers = "robot_drivers.registry:main"
+
 [dependency-groups]
 # WHY mujoco + pyyaml: the moved rulers run a firmware twin over a shared MuJoCo world, as robot_models' test extra did.
 dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.9.2", "pyyaml>=6"]

@@ -1,5 +1,6 @@
-# Tests, the package-graph check, then the docs site to GitHub Pages. A red test still deploys (the site shows the code
-# as it is); a broken docs build (--strict: dead links, missing snippets) does not.
+# Tests, the package-graph check and a strict docs build. No deploy from here: robot_drivers is private, so its site is
+# a Cloudflare Worker behind Access (tools/deploy_docs.py, vault memory feedback_private_pages_on_cloudflare), never
+# GitHub Pages.
 name: docs
 on:
   push:
@@ -7,11 +8,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -26,16 +22,3 @@ jobs:
         run: uv run --project . --group dev pytest -q tests || echo "pytest exited $?"
       - name: Docs
         run: uv run --project . --group docs mkdocs build --strict
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-  deploy:
-    needs: build
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

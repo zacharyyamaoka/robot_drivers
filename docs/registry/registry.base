@@ -1,0 +1,22 @@
+# The driver registry: one row per declared driver, a column per rung of the D-ladder. Rows are rows.json, written
+# from the ledger (docs/registry/ledger.json) by tools/mkdocs_hooks/registry.py on every docs build; never hand-edited.
+data: rows.json
+facets:
+  - part_types
+  - backend
+properties:
+  driver: { displayName: Driver }
+  part_types: { displayName: Part types }
+  backend: { displayName: Proven on }
+  D0: { displayName: D0 vendor only }
+  D1: { displayName: D1 msgs round trip }
+  D2: { displayName: D2 firmware twin }
+  D2_inner: { displayName: D2 standard model }
+  D3: { displayName: D3 component }
+  D4: { displayName: D4 RobotDx }
+  ran_at: { displayName: Ran at (UTC) }
+  commit: { displayName: Commit }
+views:
+  - type: table
+    name: Ladder
+    order: [driver, part_types, backend, D0, D1, D2, D2_inner, D3, D4, ran_at, commit]
