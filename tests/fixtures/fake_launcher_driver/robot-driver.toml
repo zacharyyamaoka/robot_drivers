@@ -1,0 +1,18 @@
+# A fake driver for the Component Launcher's tests (docs/peps/0006): it claims two network-interface names that no
+# machine has, and its builders touch no device. tests/test_launcher.py and tools/launcher_lifecycle.py read it through
+# ROBOT_DRIVERS_ROOTS (the folder above this one).
+schema = "robot-driver/2"
+
+[[driver]]
+name = "fake launcher driver"
+part_types = ["servo"]
+rulers = "tests/test_rulers.py"
+backend = "twin"
+
+[[driver.match]]
+key = "net:lkfake0"
+owner = "fake_launcher_driver:deployment"   # an owner: (device) -> an unstarted lk.Deployment
+
+[[driver.match]]
+key = "net:lkfake1"
+part = "fake_launcher_driver:part"          # a part: (device) -> the driver; the default owner wraps it (servo)

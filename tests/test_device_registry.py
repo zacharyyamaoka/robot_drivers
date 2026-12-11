@@ -34,9 +34,11 @@ backend = "twin"
 key = "usb:1209:2323"
 manufacturer = "mjbots"
 product = "fdcanusb"
+part = "driver_fake:part"
 
 [[driver.match]]
 key = "can:pi3hat:1"
+part = "driver_fake:part"
 """
 RULERS = "from robot_drivers.driver_rulers import DriverRulers\n"
 AGREEING = {"patterns": ["usb:1209:2323", "can:pi3hat:1"], "strings": {"usb:1209:2323": ["fdcanusb"]}}
@@ -61,8 +63,9 @@ def make_repo(root: Path, name: str = "driver_fake", toml: str = GOOD_TOML, plug
     return repo
 
 
-def red(repo: Path, roots: list[Path], discovery=lambda repo: AGREEING, modules=lambda repo, names: {}) -> list[str]:
-    result = check(repo, roots=roots, discovery=discovery, modules=modules)
+def red(repo: Path, roots: list[Path], discovery=lambda repo: AGREEING, modules=lambda repo, names: {},
+        resolver=lambda repo, targets: {}) -> list[str]:
+    result = check(repo, roots=roots, discovery=discovery, modules=modules, resolver=resolver)
     return result.problems
 
 
@@ -74,7 +77,7 @@ def test_schema_2_declares_matches_and_schema_1_still_loads_claiming_nothing(tmp
     found = {d.name: d for d in discover([tmp_path])}
     assert [m.key for m in found["driver_fake"].matches] == ["usb:1209:2323", "can:pi3hat:1"]
     assert found["driver_fake"].matches[0] == devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb",
-                                                             contract="servo")
+                                                             contract="servo", part="driver_fake:part")
     assert found["driver_old"].matches == ()
 
 
@@ -94,7 +97,7 @@ def test_the_hostname_placeholder_expands_to_this_machine(tmp_path, monkeypatch)
 # ----- the gate: green on a good driver, red on each kind of wrong one ------------------------------------------------
 def test_a_good_driver_is_green(tmp_path):
     repo = make_repo(tmp_path)
-    result = check(repo, roots=[tmp_path], discovery=lambda repo: AGREEING)
+    result = check(repo, roots=[tmp_path], discovery=lambda repo: AGREEING, resolver=lambda repo, targets: {})
     assert result.problems == [], result.problems
     assert result.ok
     assert [(p.fixture, p.strength, p.claimed_by, p.stranger_claimed) for p in result.plugged] == [
@@ -242,7 +245,9 @@ def test_add_from_device_writes_a_match_and_records_the_device(tmp_path, spec, c
     assert 'schema = "robot-driver/2"' in (repo / "robot-driver.toml").read_text()
     recorded = repo / "tests" / "data" / "plugged" / "fdcanusb-1-3"
     assert (recorded / "idVendor").read_text().strip() == "1209" and not (recorded / "remove").exists()
-    assert check(repo, roots=[tmp_path / "home"], discovery=lambda repo: None).ok
+    # PEP 0006 (amendment 2026-12-11): a fresh match runs nothing yet; the gate's one remaining red names the next step
+    problems = check(repo, roots=[tmp_path / "home"], discovery=lambda repo: None).problems
+    assert len(problems) == 1 and "declares neither part" in problems[0], problems
 
 
 def test_add_twice_changes_nothing_the_second_time(tmp_path, capsys):
@@ -286,6 +291,7 @@ def test_check_exits_non_zero_on_red_and_zero_on_green(tmp_path, monkeypatch, ca
     bad = make_repo(tmp_path / "b", "driver_bad", toml=GOOD_TOML.replace("driver_fake", "driver_bad").replace(
         'manufacturer = "mjbots"\nproduct = "fdcanusb"\n', ""), plugged={})
     monkeypatch.setattr(registry, "read_discovery", lambda repo: None)
+    monkeypatch.setattr(registry, "read_targets", lambda repo, targets: {})  # PEP 0006: tests/test_launcher.py probes it
     assert main(["check", str(good), "--roots", str(tmp_path / "a")]) == 0
     assert main(["check", str(bad), "--roots", str(tmp_path / "b")]) == 1
     assert "FAIL" in capsys.readouterr().out
@@ -295,6 +301,7 @@ def test_check_with_no_repo_checks_every_registered_driver(tmp_path, monkeypatch
     make_repo(tmp_path)
     make_repo(tmp_path, "driver_empty", toml='schema = "robot-driver/2"\n', plugged={})
     monkeypatch.setattr(registry, "read_discovery", lambda repo: None)
+    monkeypatch.setattr(registry, "read_targets", lambda repo, targets: {})  # PEP 0006: tests/test_launcher.py probes it
     assert main(["check", "--roots", str(tmp_path)]) == 1  # driver_empty's empty declaration is red
     out = capsys.readouterr().out
     assert "PASS driver_fake" in out and "FAIL driver_empty" in out
