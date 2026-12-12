@@ -16,6 +16,40 @@ Every robot part type gets three things: a protocol, a generic driver, and the t
 📖 **[Docs](https://zacharyyamaoka.github.io/robot_drivers/)** · [Gallery](https://zacharyyamaoka.github.io/robot_drivers/gallery/) · [API](https://zacharyyamaoka.github.io/robot_drivers/reference/) · [Decisions](https://zacharyyamaoka.github.io/robot_drivers/peps/)
 <!-- --8<-- [end:overview] -->
 
+<!-- WHY here (Zach, 2026-12-11): the calls and robot_msgs types at a glance. Kept equal to servo.py by
+tests/test_docs_clickable_types.py; the docs home renders the same class with every type a link. -->
+<!-- --8<-- [start:protocol] -->
+
+The servo's protocol, exactly as `src/robot_drivers/servo.py` declares it (its calls, the robot_msgs types they carry, its utilities); every part type has this shape:
+
+```python
+@driver_type("servo", page=SERVO_PAGE)
+@runtime_checkable
+class ServoDriver(Part, Protocol):
+    """Anything that drives one servo joint (the generic driver, a vendor's twin, the vendor's real board)."""
+
+    def read(self) -> ServoState: ...
+
+    def command(self, command: ServoCommand) -> None: ...
+
+    def settings(self) -> ServoConfig: ...
+
+    def configure(self, changes: ServoConfig) -> ServoConfig: ...
+
+    @utility(title="Check communication", effect="query",
+             summary="read it once and report the joint that answered and how fast")
+    def check_comms(self) -> UtilityResult: ...
+
+    @utility(title="Reboot…", effect="interrupts",
+             summary="restart it: live settings return to the stored ones, the joint stops")
+    def reboot(self) -> UtilityResult: ...
+
+    @utility(title="Identify (wiggle)", effect="moves",
+             summary="a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started")
+    def identify(self) -> UtilityResult: ...
+```
+<!-- --8<-- [end:protocol] -->
+
 ## Quick start
 
 <!-- --8<-- [start:quickstart] -->

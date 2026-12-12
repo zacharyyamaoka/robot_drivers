@@ -26,6 +26,8 @@ from robot_drivers.driver_type import driver_type, utilities_of, utility
 from robot_drivers.pages import SERVO_PAGE
 
 
+# WHY the markers: the README shows this class verbatim (tests/test_docs_clickable_types.py keeps them equal).
+# --8<-- [start:protocol]
 @driver_type("servo", page=SERVO_PAGE)
 @runtime_checkable
 class ServoDriver(Part, Protocol):
@@ -50,6 +52,7 @@ class ServoDriver(Part, Protocol):
     @utility(title="Identify (wiggle)", effect="moves",
              summary="a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started")
     def identify(self) -> UtilityResult: ...
+# --8<-- [end:protocol]
 
 
 UTILITIES = utilities_of(ServoDriver)

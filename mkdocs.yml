@@ -67,6 +67,7 @@ nav:
       - Package API: reference/package.md
       - Component: reference/component.md
       - Driver registry: registry/index.md
+      - Messages: reference/messages.md
   - Explanation:
       - explanation/index.md
       - The three pieces: explanation/three-pieces.md
@@ -136,4 +137,8 @@ plugins:
       handlers:
         python:
           paths: [src]
-          options: {show_source: true, members_order: source, docstring_section_style: list}
+          # WHY signature_crossrefs (Zach, 2026-12-11: clickable types): every type in a signature links to its page;
+          # it needs separate_signature. robot_msgs / robot_models publish no objects.inv yet, so their types link to
+          # reference/messages.md, rendered here from the installed package; add `inventories:` once they publish one.
+          options: {show_source: true, members_order: source, docstring_section_style: list, separate_signature: true,
+                    show_signature_annotations: true, signature_crossrefs: true}

@@ -12,6 +12,19 @@ one: <figure class="hero" markdown>![what it shows](assets/hero.png)<figcaption>
 
 --8<-- "README.md:overview"
 
+## The servo driver, at a glance
+
+<!-- WHY rendered, not the README's code block (Zach, 2026-12-11: clickable types): each call's robot_msgs type is a
+link to its page (mkdocstrings signature_crossrefs; reference/messages.md). The README shows the same class as code. -->
+::: robot_drivers.ServoDriver
+    options:
+      show_root_heading: false
+      show_root_toc_entry: false
+      show_source: false
+      show_bases: false
+      show_if_no_docstring: true
+      heading_level: 3
+
 ## Quick start
 
 --8<-- "README.md:quickstart"
