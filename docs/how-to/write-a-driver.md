@@ -146,8 +146,35 @@ encoder_zero   n/a: only an encoder has a zero offset
    [add a new device](add-a-device.md).
 3. Wrap it for a robot: [wrap a driver as a component](component.md).
 
-!!! info "TODO: describe() lands with the API lane"
+## 5. Describe it, and offer what else it can do
 
-    The API lane in flight on 2026-12-11 adds `describe()` / `DriverDescription` (what a driver says about itself,
-    as data) and the utilities `startup` and `open_console`. When they land, this page gains a step 5: describe the
-    driver. Until then, `robot-driver.toml` is where a driver states what it is.
+`describe(SwitchDriver)` is the type's description as data (what `driver_descriptions.json` ships for RobotDx); your
+driver states what it is in `robot-driver.toml`. To offer `startup` (and `open_console` when the maker has a viewer),
+put `StandardUtilities` first in its bases: `STARTUP_STEPS` lists its own utilities in order, `console` is a
+`Console(tool, argv)`.
+
+```python
+from robot_drivers import StandardUtilities, SwitchDriver, check, describe
+
+print(describe(SwitchDriver).key, describe(SwitchDriver).utilities)
+
+
+class StartingRelayLight(StandardUtilities, AcmeRelayLight):
+    STARTUP_STEPS = ("check_comms",)
+
+
+def starting_twin():
+    return StartingRelayLight("lamps", AcmeRelaySdk("sim"), channel=1, simulated=True)
+
+
+lamp = starting_twin()
+print(dict(lamp.startup().values), [u.name for u in lamp.utilities()])
+print(check(SwitchDriver, starting_twin, change=SwitchSettings(watchdog_timeout=10.0),
+            refused=SwitchSettings(watchdog_timeout=0.5)))
+```
+
+```text
+switch/light ('check_comms', 'reboot', 'identify')
+{'steps': 'check_comms', 'ran': 'check_comms', 'skipped': '', 'changed': 0} ['check_comms', 'reboot', 'identify', 'startup']
+SwitchDriver: 15 pass, 0 fail
+```

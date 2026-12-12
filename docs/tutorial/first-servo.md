@@ -115,6 +115,9 @@ print(result.ok, result.message, f"{servo.read().position[0]:.3f} rad")
 check_comms  query      Check communication
 reboot       interrupts Reboot…
 identify     moves      Identify (wiggle)
+clear_faults changes    Clear faults
+set_zero     changes    Set zero here…
+startup      changes    Start up
 True would a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started
 True Identify (wiggle): done 0.500 rad
 ```

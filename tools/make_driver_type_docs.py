@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import robot_drivers  # noqa: E402
 from robot_drivers import conformance  # noqa: E402
-from robot_drivers.driver_type import utilities_of  # noqa: E402
+from robot_drivers.driver_type import optional_utilities_of, utilities_of  # noqa: E402
 from robot_models.interfaces.core import Part  # noqa: E402
 
 OUT = ROOT / "docs" / "reference" / "types"
@@ -85,14 +85,18 @@ CHECK_SUMMARY = {
     "encoder_zero": "encoders only: moving `zero_offset` by +0.1 rad moves the reading by -0.1 rad",
 }
 
-# The API lane in flight on 2026-12-11 adds these (driver-utilities research, docs/research/driver-utilities-2026-12-11.md).
-# WHY here and self-healing: a name the protocol already declares is dropped from the TODO box, so the box empties as
-# the lane lands; delete this table then.
-PENDING_ALL = ("startup", "open_console")
-PENDING_BY_KEY = {"servo": ("clear_faults", "set_zero"), "can_bus": ("scan_ids", "stop_all")}
-
 # Types that have a richer stock driver story: extra API blocks shown on their page.
-EXTRA_API = {"servo": ("robot_drivers.foc.FocDriver", "robot_drivers.generic.GenericFOCDriver")}
+EXTRA_API = {"servo": ("robot_drivers.twin.ServoTwin", "robot_drivers.foc.FocDriver",
+                       "robot_drivers.generic.GenericFOCDriver")}
+
+# The twin protocol of a type with an inner seam (robot_drivers.twin.TWINS), by part type.
+TWIN_NOTE = {
+    "servo": "`ServoTwin(ServoDriver)` adds `model: JointModel`: a servo driver whose inside is a robot_models joint. "
+             "`GenericServoDriver` is one (the servo ladder's M0 joint by default, `model=` for your own physics), as "
+             "is every `FocDriver`; `check(ServoTwin, make)` runs this suite and also demands the model.",
+    "camera": "`CameraTwin(CameraDriver)` adds `model: CameraModelPart`: a camera driver that renders through a "
+              "robot_models camera model. Every stock camera driver is one.",
+}
 
 
 def slug(key: str) -> str:
@@ -266,15 +270,28 @@ def type_page(key: str) -> str:
             "writes settings or state, `interrupts` drops the stream, `moves` moves the part.", "",
             *table(["method", "title", "side effect", "summary"],
                    [(f"`{u.name}()`", u.title, f"`{u.side_effect}`", u.summary) for u in utilities]), ""]
-    declared = {u.name for u in utilities}
-    pending = [name for name in (*PENDING_ALL, *PENDING_BY_KEY.get(key, ())) if name not in declared]
-    if pending:
-        extra = ", `ServoTwin`" if key == "servo" else ""
-        out += ['!!! info "TODO: the next API lane adds more here"', "",
-                f"    In flight on 2026-12-11, not on main yet: `describe()` / `DriverDescription`{extra}, and the "
-                f"utilities {', '.join(f'`{name}`' for name in pending)} (proposed in the "
-                "[driver utilities research](../../research/driver-utilities-2026-12-11.md)). This page regenerates "
-                "from the protocol, so they appear in the table above when they land.", ""]
+    optional = optional_utilities_of(protocol)
+    offered = {u.name: u for u in make_generic(contract)().utilities()}
+    out += ["### Optional utilities", "",
+            "Declared for the type, never demanded: a driver that offers one is judged on it by the `utilities` check "
+            "below (its side effect and title as declared; on a simulated part `startup` twice writes nothing the second "
+            "time and `set_zero` reads zero), one that does not is a "
+            f"`{protocol.__name__}` all the same. `startup` and `open_console` are common to every type "
+            "(`robot_drivers.StandardUtilities`); `open_console` is offered by a driver that declares a "
+            "`Console(tool, argv)` and is titled after the tool. Proposed in the "
+            "[driver utilities research](../../research/driver-utilities-2026-12-11.md); recorded in PEP 0009.", "",
+            *table(["method", "title", "side effect", "summary", f"`{driver.__name__}`"],
+                   [(f"`{u.name}()`", u.title, f"`{u.side_effect}`", u.summary,
+                     f"offers it (`{offered[u.name].side_effect}`)" if u.name in offered else "—")
+                    for u in optional]), ""]
+    out += ["## Description", "",
+            f"`robot_drivers.describe({protocol.__name__})` returns this type's `DriverDescription`: the protocol "
+            "serialized as plain data (part type, kind, the read / command / settings types, the required utilities, the "
+            "page). It is what `driver_descriptions.json` ships for RobotDx, which never imports a driver "
+            "(`robot-drivers descriptions --check`).", ""]
+    twin = TWIN_NOTE.get(contract.part_type)
+    if twin:
+        out += ["## Twin", "", twin, ""]
     outcomes = {outcome.check: outcome for outcome in report.outcomes}
     check_rows = []
     for check in conformance.checks(contract):

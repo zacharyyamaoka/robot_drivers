@@ -7,8 +7,8 @@ Anything that drives one servo joint (the generic driver, a vendor's twin, the v
 
 The whole contract, as written in `src/robot_drivers/servo.py`. `@driver_type` reads the `Contract` off this body (the read type, the command type, the settings type, the `@utility` methods); nothing else declares it.
 
-```python title="src/robot_drivers/servo.py" linenums="29"
---8<-- "src/robot_drivers/servo.py:29:52"
+```python title="src/robot_drivers/servo.py" linenums="31"
+--8<-- "src/robot_drivers/servo.py:31:63"
 ```
 
 ## Calls at a glance
@@ -58,9 +58,24 @@ Each is a method on the protocol and a `run(name)` entry: `driver.reboot()` is `
 | `reboot()` | Reboot… | `interrupts` | restart it: live settings return to the stored ones, the joint stops |
 | `identify()` | Identify (wiggle) | `moves` | a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started |
 
-!!! info "TODO: the next API lane adds more here"
+### Optional utilities
 
-    In flight on 2026-12-11, not on main yet: `describe()` / `DriverDescription`, `ServoTwin`, and the utilities `startup`, `open_console`, `clear_faults`, `set_zero` (proposed in the [driver utilities research](../../research/driver-utilities-2026-12-11.md)). This page regenerates from the protocol, so they appear in the table above when they land.
+Declared for the type, never demanded: a driver that offers one is judged on it by the `utilities` check below (its side effect and title as declared; on a simulated part `startup` twice writes nothing the second time and `set_zero` reads zero), one that does not is a `ServoDriver` all the same. `startup` and `open_console` are common to every type (`robot_drivers.StandardUtilities`); `open_console` is offered by a driver that declares a `Console(tool, argv)` and is titled after the tool. Proposed in the [driver utilities research](../../research/driver-utilities-2026-12-11.md); recorded in PEP 0009.
+
+| method | title | side effect | summary | `GenericServoDriver` |
+|---|---|---|---|---|
+| `startup()` | Start up | `changes` | bring it up: its startup steps in order (check comms first, then what each type adds, e.g. clear faults); idempotent, a second run writes nothing; never moves | offers it (`changes`) |
+| `open_console()` | Open console | `interrupts` | launch the maker's own viewer on this device (tview, realsense-viewer); it holds the port or stream until it is closed | — |
+| `clear_faults()` | Clear faults | `changes` | acknowledge latched faults (a tripped watchdog) so the joint answers commands again; no motion | offers it (`changes`) |
+| `set_zero()` | Set zero here… | `changes` | where the joint is now reads as zero from here on; it does not move | offers it (`changes`) |
+
+## Description
+
+`robot_drivers.describe(ServoDriver)` returns this type's `DriverDescription`: the protocol serialized as plain data (part type, kind, the read / command / settings types, the required utilities, the page). It is what `driver_descriptions.json` ships for RobotDx, which never imports a driver (`robot-drivers descriptions --check`).
+
+## Twin
+
+`ServoTwin(ServoDriver)` adds `model: JointModel`: a servo driver whose inside is a robot_models joint. `GenericServoDriver` is one (the servo ladder's M0 joint by default, `model=` for your own physics), as is every `FocDriver`; `check(ServoTwin, make)` runs this suite and also demands the model.
 
 ## Conformance
 
@@ -68,36 +83,36 @@ Every `ServoDriver` is judged by the same 17 checks (`robot_drivers.check(ServoD
 
 | check | asserts | `GenericServoDriver` | source |
 |---|---|---|---|
-| `surface` | an instance of the protocol; `name` a non-empty str, `simulated` a bool, `kind` the contract's; a sensor has no `command()` | ✅ pass | [L194](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L194) |
-| `no_threads` | read, status, diagnostics, settings and `check_comms` leave no thread running | ✅ pass | [L207](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L207) |
-| `utilities` | `utilities()` is a tuple of `Utility`, names unique, every standard utility of the type offered | ✅ pass | [L219](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L219) |
-| `lifecycle` | fresh: initialization or operational; after a read: operational; after `close()`: offline; a second close is harmless | ✅ pass | [L229](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L229) |
-| `diagnostics` | a `DiagnosticRecord` whose path is the part's name, whose mode is `status()`, level ok when healthy | ✅ pass | [L243](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L243) |
-| `read` | two reads return the contract's read type, pass the type's read rule (below), stamps finite and never going backwards | ✅ pass | [L382](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L382) |
-| `camera_info` | cameras only: `camera_info()` is a `CameraInfo` whose size matches the frame | — n/a: only a camera has camera_info() | [L542](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L542) |
-| `command` | actuators only: the type's command rule (below), and a command naming another part refused with ValueError | ✅ pass | [L559](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L559) |
-| `settings` | `settings()` is the contract's settings type with at least one supported field | ✅ pass | [L253](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L253) |
-| `configure` | a change reads back as set, `settings()` agrees, and nothing it was not asked to change moved | ✅ pass | [L261](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L261) |
-| `configure_refuses` | an empty change is a ValueError, a non-settings value a TypeError, an unsupported or out-of-range one a ValueError; nothing changes | ✅ pass | [L276](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L276) |
-| `check_comms` | `run("check_comms")` answers ok | ✅ pass | [L305](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L305) |
-| `unknown_utility` | `run()` of a utility the part does not offer raises KeyError | ✅ pass | [L312](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L312) |
-| `dry_run` | every utility that is not a query dry-runs ok and changes nothing: settings, status, position | ✅ pass | [L321](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L321) |
-| `reset` | runs `reboot`: the part comes back at its initial settings, online and reading | ✅ pass | [L345](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L345) |
-| `identify` | `identify` answers ok; a servo ends within 1 deg of where it started | ✅ pass | [L365](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L365) |
-| `encoder_zero` | encoders only: moving `zero_offset` by +0.1 rad moves the reading by -0.1 rad | — n/a: only an encoder has a zero offset | [L675](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L675) |
+| `surface` | an instance of the protocol; `name` a non-empty str, `simulated` a bool, `kind` the contract's; a sensor has no `command()` | ✅ pass | [L196](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L196) |
+| `no_threads` | read, status, diagnostics, settings and `check_comms` leave no thread running | ✅ pass | [L209](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L209) |
+| `utilities` | `utilities()` is a tuple of `Utility`, names unique, every standard utility of the type offered | ✅ pass | [L221](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L221) |
+| `lifecycle` | fresh: initialization or operational; after a read: operational; after `close()`: offline; a second close is harmless | ✅ pass | [L297](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L297) |
+| `diagnostics` | a `DiagnosticRecord` whose path is the part's name, whose mode is `status()`, level ok when healthy | ✅ pass | [L311](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L311) |
+| `read` | two reads return the contract's read type, pass the type's read rule (below), stamps finite and never going backwards | ✅ pass | [L450](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L450) |
+| `camera_info` | cameras only: `camera_info()` is a `CameraInfo` whose size matches the frame | — n/a: only a camera has camera_info() | [L610](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L610) |
+| `command` | actuators only: the type's command rule (below), and a command naming another part refused with ValueError | ✅ pass | [L627](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L627) |
+| `settings` | `settings()` is the contract's settings type with at least one supported field | ✅ pass | [L321](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L321) |
+| `configure` | a change reads back as set, `settings()` agrees, and nothing it was not asked to change moved | ✅ pass | [L329](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L329) |
+| `configure_refuses` | an empty change is a ValueError, a non-settings value a TypeError, an unsupported or out-of-range one a ValueError; nothing changes | ✅ pass | [L344](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L344) |
+| `check_comms` | `run("check_comms")` answers ok | ✅ pass | [L373](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L373) |
+| `unknown_utility` | `run()` of a utility the part does not offer raises KeyError | ✅ pass | [L380](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L380) |
+| `dry_run` | every utility that is not a query dry-runs ok and changes nothing: settings, status, position | ✅ pass | [L389](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L389) |
+| `reset` | runs `reboot`: the part comes back at its initial settings, online and reading | ✅ pass | [L413](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L413) |
+| `identify` | `identify` answers ok; a servo ends within 1 deg of where it started | ✅ pass | [L433](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L433) |
+| `encoder_zero` | encoders only: moving `zero_offset` by +0.1 rad moves the reading by -0.1 rad | — n/a: only an encoder has a zero offset | [L743](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L743) |
 
 The rules only a `servo` gets, from `src/robot_drivers/conformance.py`:
 
 === "Read rule"
 
-    ```python title="src/robot_drivers/conformance.py" linenums="401"
-    --8<-- "src/robot_drivers/conformance.py:401:402"
+    ```python title="src/robot_drivers/conformance.py" linenums="469"
+    --8<-- "src/robot_drivers/conformance.py:469:470"
     ```
 
 === "Command rule"
 
-    ```python title="src/robot_drivers/conformance.py" linenums="582"
-    --8<-- "src/robot_drivers/conformance.py:582:591"
+    ```python title="src/robot_drivers/conformance.py" linenums="650"
+    --8<-- "src/robot_drivers/conformance.py:650:659"
     ```
 
 ## Stock driver
@@ -113,6 +128,11 @@ The rules only a `servo` gets, from `src/robot_drivers/conformance.py`:
       heading_level: 3
 
 ::: robot_drivers.ideal.GenericServoDriver
+    options:
+      show_root_heading: true
+      heading_level: 3
+
+::: robot_drivers.twin.ServoTwin
     options:
       show_root_heading: true
       heading_level: 3

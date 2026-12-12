@@ -66,7 +66,7 @@ print([utility["name"] for utility in entry["utilities"]])
 ```text
 servo ServoState ServoCommand ServoConfig
 ('check_comms', 'reboot', 'identify')
-['key', 'kind', 'page', 'part_type', 'utilities']
+['key', 'kind', 'optional_utilities', 'page', 'part_type', 'utilities']
 ['check_comms', 'reboot', 'identify']
 ```
 
@@ -76,8 +76,29 @@ servo ServoState ServoCommand ServoConfig
 has reached) is declared today in its repo's `robot-driver.toml`, read by the [registry](../registry/index.md) and
 `robot-drivers match` without importing it ([PEP 0005](../peps/0005-a-driver-registers-its-devices-as-static-driver.md)).
 
-!!! info "TODO: describe() / DriverDescription lands with the API lane"
+### `describe()`: the description, by its name
 
-    In flight on 2026-12-11, not on main yet: `describe()` returning a `DriverDescription`, a driver's own description
-    as data (the protocol it meets, its utilities including the new `startup` and `open_console`, what it is). When it
-    lands, this section shows one, and how RobotDx and the components read it beside the type's `Contract`.
+The `Contract` above is not a second contract: it is the protocol serialized as plain data, so its name in
+robot_drivers is `DriverDescription` and `describe(protocol)` returns it (robot_models' `Contract` record under that
+name; `robot_drivers.Contract` still imports, warning). The catalog file is `driver_descriptions.json`;
+`contracts.json` stays beside it (a symlink, a copy in the wheel) with the same schema, so RobotDx keeps reading it.
+
+```python
+from robot_drivers import DriverDescription, ServoDriver, ServoTwin, catalog, describe
+
+description = describe(ServoDriver)
+print(type(description).__name__, isinstance(description, DriverDescription), description is ServoDriver.__contract__)
+print(catalog.PATH.name, catalog.LEGACY_PATH.name)
+print([utility["name"] for utility in catalog.build()["contracts"]["servo"]["optional_utilities"]])
+print(describe(ServoTwin).protocol.__name__, describe(ServoTwin).utilities == description.utilities)
+```
+
+```text
+Contract True True
+driver_descriptions.json contracts.json
+['startup', 'open_console', 'clear_faults', 'set_zero']
+ServoTwin True
+```
+
+The last line is a twin's description: `ServoTwin` is the servo protocol plus `model` (the robot_models joint it runs
+on), so it describes the same servo and `check(ServoTwin, make)` also demands the model.

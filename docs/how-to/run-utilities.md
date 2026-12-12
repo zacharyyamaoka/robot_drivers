@@ -27,14 +27,19 @@ GenericRgbdCameraDriver
   check_comms  query      Check communication
   reboot       interrupts Reboot…
   identify     interrupts Identify (snapshot)
+  startup      query      Start up
 GenericSwitchDriver
   check_comms  query      Check communication
   reboot       changes    Reboot…
   identify     changes    Identify (flash)
+  startup      query      Start up
 GenericCanBusDriver
   check_comms  query      Check communication
   reboot       interrupts Reboot…
   identify     query      Identify (address)
+  scan_ids     query      Find devices (scan CAN IDs)
+  stop_all     interrupts Stop all
+  startup      query      Start up
 ```
 
 The same names on every type, the title and side effect per type. Each type's table, with the summaries, is on its
@@ -101,7 +106,7 @@ print(bus.status())
 ```
 
 ```text
-KeyError: "'lamps' offers no utility 'calibrate'; it offers ['check_comms', 'identify', 'reboot']"
+KeyError: "'lamps' offers no utility 'calibrate'; it offers ['check_comms', 'identify', 'reboot', 'startup']"
 offline 'can0' is closed
 True initialization
 operational
@@ -115,10 +120,46 @@ operational
 - **like_keras components** (robot_components): expose `run` on the component, so a running robot's utilities are one
   call away.
 
-!!! info "TODO: more utilities land with the API lane"
+## Optional utilities: startup, console, and each type's extras
 
-    In flight on 2026-12-11, not on main yet: `startup` (an ordered bring-up of the driver's own utilities, safe to
-    auto-run when every step is a query), `open_console` (launch the maker's own viewer: tview, realsense-viewer),
-    `scan_ids` and `stop_all` on a CAN bus, `clear_faults` and `set_zero` on a servo. The proposal and the vendor
-    evidence behind each name: [driver utilities research](../research/driver-utilities-2026-12-11.md). This page gains
-    their examples when they land.
+Some utilities are declared for a type but never demanded: a driver offers them when it can, and the conformance suite
+judges the ones it offers ([PEP 0009](../peps/0009-driver-descriptions-twins-and-optional-utilities.md)). Every
+type shares `startup` (its own utilities in order, idempotent, never moves) and `open_console` (the maker's viewer,
+declared as data); a servo adds `clear_faults` and `set_zero`, a CAN bus `scan_ids` and `stop_all`.
+
+```python
+import numpy as np
+from robot_models.joint_model import RigidJointModel
+from robot_msgs.control import ServoCommand
+
+from robot_drivers import Console, GenericCanBusDriver, GenericFOCDriver, auto_startup
+
+servo = GenericFOCDriver("j1", model=RigidJointModel())
+servo.command(ServoCommand(name=("j1",), position=np.array([0.0])))
+for _ in range(200):
+    servo.tick()                                  # no fresh command: the watchdog trips
+print(servo.diagnostics().code)
+automatic = auto_startup(servo)                   # nobody there: only the query steps run
+print(automatic.values["ran"], "| skipped:", automatic.values["skipped"])
+print(servo.startup().values["changed"], servo.startup().values["changed"], servo.diagnostics().level)
+
+bus = GenericCanBusDriver("can0", devices={1: servo}, expected_ids=(1, 2),
+                          console=Console("tview", ("tview", "-t", "{ids}", "--fdcanusb", "{port}")))
+scan = bus.scan_ids()
+print(scan.values["ids"], "missing:", scan.values["missing"])
+print(bus.run("open_console", dry_run=True).message)
+print(bus.stop_all().values["stopped"], servo.firmware.command.mode)
+```
+
+```text
+WatchdogTimeout
+check_comms | skipped: clear_faults
+1 0 ok
+1 missing: 2
+would launch the maker's own viewer on this device (tview, realsense-viewer); it holds the port or stream until it is closed
+1 stop
+```
+
+`auto_startup(driver, opt_in=True)` runs the `changes` steps too: a deployment opts in, a person's `startup()` always
+does. A `moves` step (calibration, homing) is refused outright. `open_console()` launches the tool detached and returns
+its pid; it is never run by the suite, only dry-run.
