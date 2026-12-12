@@ -9,6 +9,7 @@ import os
 import like_keras as lk
 from robot_msgs.std import Header
 
+HELD: list = []  # what the owner holds for the process's life, as driver_moteus_owner.launch's rack locks
 ROWS_ENV = "FAKE_LAUNCHER_ROWS"  # where Echo appends each command it takes (JSON rows {"pid", "stamp"})
 
 
@@ -29,6 +30,7 @@ class Echo(lk.Component):
 
 def deployment(device) -> lk.Deployment:
     """The owner builder: (device) -> an unstarted Deployment."""
+    HELD.append(open(os.devnull))  # noqa: SIM115 - held, as a device lock is
     system = lk.System("fake_owner")
     box = system.add(Echo(rows=os.environ.get(ROWS_ENV, "")), "box")
     system.expose(box.command, box.state)

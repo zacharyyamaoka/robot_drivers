@@ -74,6 +74,24 @@ def test_the_resolver_leaves_non_devices_alone_and_refuses_an_unclaimed_device(m
     assert "owner = fake_launcher_driver:deployment" in found.describe
 
 
+def test_release_lets_go_of_what_the_owner_holds_so_a_transport_node_can_take_it(monkeypatch):
+    """like_keras A92 (`lk run --transport dora`): the launcher builds the owner to plan it, then a dora node builds it
+    again and must take the device locks; `release` closes the owner module's HELD (driver_moteus_owner.launch's rack
+    locks), which the launcher's build took."""
+    lifecycle = pytest.importorskip("like_keras.lifecycle")
+    if "release" not in lifecycle.Target.__dataclass_fields__:
+        pytest.skip("this like_keras has no Target.release (A92)")
+    monkeypatch.setenv(launcher.ROOTS_ENV, str(FIXTURES))
+    found = launcher.target("net:lkfake0")
+    found.build()
+    import fake_launcher_driver
+
+    held = list(fake_launcher_driver.HELD)
+    assert held and not held[-1].closed
+    found.release()
+    assert all(handle.closed for handle in held) and not fake_launcher_driver.HELD
+
+
 # ----- the gate: exactly one of part / owner, resolving, with a type -------------------------------------------------
 TOML = """\
 schema = "robot-driver/2"
