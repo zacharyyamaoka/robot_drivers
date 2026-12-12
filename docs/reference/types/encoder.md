@@ -18,8 +18,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 | call | takes | returns | declared by |
 |---|---|---|---|
 | `read()` | — | JointState | `EncoderDriver` |
-| `settings()` | — | EncoderSettings | `EncoderDriver` |
-| `configure()` | changes: EncoderSettings | EncoderSettings | `EncoderDriver` |
+| `settings()` | — | EncoderConfig | `EncoderDriver` |
+| `configure()` | changes: EncoderConfig | EncoderConfig | `EncoderDriver` |
 | `check_comms()` | — | UtilityResult | `EncoderDriver` |
 | `reboot()` | — | UtilityResult | `EncoderDriver` |
 | `name` | attribute | str | `Part` (robot_models) |
@@ -36,9 +36,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `JointState` | `robot_msgs.sensor.JointState` |
 | `command()` takes | — (a sensor: no `command()`) | — |
-| `settings()` / `configure()` | `EncoderSettings` | `robot_drivers.EncoderSettings` |
+| `settings()` / `configure()` | `EncoderConfig` | `robot_drivers.EncoderConfig` |
 
-`EncoderSettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`EncoderConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|

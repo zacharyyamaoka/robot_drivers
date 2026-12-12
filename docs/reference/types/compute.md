@@ -9,12 +9,12 @@ The whole contract, as written in `src/robot_drivers/compute.py`. `@driver_type`
 
 It extends `ReaderUtilities`, whose calls it inherits:
 
-```python title="src/robot_drivers/compute.py" linenums="184"
---8<-- "src/robot_drivers/compute.py:184:194"
+```python title="src/robot_drivers/compute.py" linenums="185"
+--8<-- "src/robot_drivers/compute.py:185:195"
 ```
 
-```python title="src/robot_drivers/compute.py" linenums="197"
---8<-- "src/robot_drivers/compute.py:197:206"
+```python title="src/robot_drivers/compute.py" linenums="198"
+--8<-- "src/robot_drivers/compute.py:198:207"
 ```
 
 ## Calls at a glance
@@ -24,8 +24,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 | call | takes | returns | declared by |
 |---|---|---|---|
 | `read()` | — | ComputerState | `ComputeDriver` |
-| `settings()` | — | ComputerSettings | `ComputeDriver` |
-| `configure()` | changes: ComputerSettings | ComputerSettings | `ComputeDriver` |
+| `settings()` | — | ComputerConfig | `ComputeDriver` |
+| `configure()` | changes: ComputerConfig | ComputerConfig | `ComputeDriver` |
 | `check_comms()` | — | UtilityResult | `ReaderUtilities` |
 | `reboot()` | — | UtilityResult | `ReaderUtilities` |
 | `name` | attribute | str | `Part` (robot_models) |
@@ -42,9 +42,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `ComputerState` | `robot_drivers.ComputerState` |
 | `command()` takes | — (a sensor: no `command()`) | — |
-| `settings()` / `configure()` | `ComputerSettings` | `robot_drivers.ComputerSettings` |
+| `settings()` / `configure()` | `ComputerConfig` | `robot_drivers.ComputerConfig` |
 
-`ComputerSettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`ComputerConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|

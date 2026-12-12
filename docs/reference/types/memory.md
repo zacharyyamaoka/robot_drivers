@@ -9,12 +9,12 @@ The whole contract, as written in `src/robot_drivers/computer_parts.py`. `@drive
 
 It extends `ReaderUtilities`, whose calls it inherits:
 
-```python title="src/robot_drivers/compute.py" linenums="184"
---8<-- "src/robot_drivers/compute.py:184:194"
+```python title="src/robot_drivers/compute.py" linenums="185"
+--8<-- "src/robot_drivers/compute.py:185:195"
 ```
 
-```python title="src/robot_drivers/computer_parts.py" linenums="261"
---8<-- "src/robot_drivers/computer_parts.py:261:268"
+```python title="src/robot_drivers/computer_parts.py" linenums="262"
+--8<-- "src/robot_drivers/computer_parts.py:262:269"
 ```
 
 ## Calls at a glance
@@ -24,8 +24,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 | call | takes | returns | declared by |
 |---|---|---|---|
 | `read()` | — | MemoryState | `MemoryDriver` |
-| `settings()` | — | MemorySettings | `MemoryDriver` |
-| `configure()` | changes: MemorySettings | MemorySettings | `MemoryDriver` |
+| `settings()` | — | MemoryConfig | `MemoryDriver` |
+| `configure()` | changes: MemoryConfig | MemoryConfig | `MemoryDriver` |
 | `check_comms()` | — | UtilityResult | `ReaderUtilities` |
 | `reboot()` | — | UtilityResult | `ReaderUtilities` |
 | `name` | attribute | str | `Part` (robot_models) |
@@ -42,9 +42,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `MemoryState` | `robot_drivers.computer_parts.MemoryState` |
 | `command()` takes | — (a sensor: no `command()`) | — |
-| `settings()` / `configure()` | `MemorySettings` | `robot_drivers.computer_parts.MemorySettings` |
+| `settings()` / `configure()` | `MemoryConfig` | `robot_drivers.computer_parts.MemoryConfig` |
 
-`MemorySettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`MemoryConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|

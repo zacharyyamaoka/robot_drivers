@@ -6,20 +6,20 @@ Every part type robot_drivers has an outside for: 16 protocols, each with a stoc
 | type | protocol | `read()` | `command()` | settings | utilities | stock driver | stock score |
 |---|---|---|---|---|---|---|---|
 | [Servo](servo.md) | `ServoDriver` | `ServoState` | `ServoCommand` | `ServoConfig` | `check_comms`, `reboot`, `identify` | `GenericServoDriver` | 15 pass, 2 n/a, 0 fail |
-| [Gripper](gripper.md) | `GripperDriver` | `JointState` | `GripperCommand` | `GripperSettings` | `check_comms`, `reboot`, `identify` | `GenericGripperDriver` | 14 pass, 3 n/a, 0 fail |
-| [Conveyor](conveyor.md) | `ConveyorDriver` | `JointState` | `ServoCommand` | `ConveyorSettings` | `check_comms`, `reboot`, `identify` | `GenericConveyorDriver` | 14 pass, 3 n/a, 0 fail |
+| [Gripper](gripper.md) | `GripperDriver` | `JointState` | `GripperCommand` | `GripperConfig` | `check_comms`, `reboot`, `identify` | `GenericGripperDriver` | 14 pass, 3 n/a, 0 fail |
+| [Conveyor](conveyor.md) | `ConveyorDriver` | `JointState` | `ServoCommand` | `ConveyorConfig` | `check_comms`, `reboot`, `identify` | `GenericConveyorDriver` | 14 pass, 3 n/a, 0 fail |
 | [RGB camera](camera-rgb.md) | `RgbCameraDriver` | `Image` | — | `CameraConfig` | `check_comms`, `reboot`, `identify` | `GenericRgbCameraDriver` | 15 pass, 2 n/a, 0 fail |
 | [RGB-D camera](camera-rgbd.md) | `RgbdCameraDriver` | `RgbdFrame` | — | `CameraConfig` | `check_comms`, `reboot`, `identify` | `GenericRgbdCameraDriver` | 15 pass, 2 n/a, 0 fail |
 | [Hyperspectral camera](camera-hyperspectral.md) | `HyperspectralCameraDriver` | `SpectralFrame` | — | `CameraConfig` | `check_comms`, `reboot`, `identify` | `GenericHyperspectralCameraDriver` | 15 pass, 2 n/a, 0 fail |
-| [Encoder](encoder.md) | `EncoderDriver` | `JointState` | — | `EncoderSettings` | `check_comms`, `reboot` | `GenericEncoderDriver` | 13 pass, 4 n/a, 0 fail |
+| [Encoder](encoder.md) | `EncoderDriver` | `JointState` | — | `EncoderConfig` | `check_comms`, `reboot` | `GenericEncoderDriver` | 13 pass, 4 n/a, 0 fail |
 | [CAN bus](can-bus.md) | `CanBusDriver` | `CanBusStatus` | — | `CanBusConfig` | `check_comms`, `reboot`, `identify` | `GenericCanBusDriver` | 13 pass, 4 n/a, 0 fail |
 | [Switch (light)](switch-light.md) | `SwitchDriver` | `SwitchState` | `SwitchCommand` | `SwitchConfig` | `check_comms`, `reboot`, `identify` | `GenericSwitchDriver` | 12 pass, 5 n/a, 0 fail |
-| [Computer](compute.md) | `ComputeDriver` | `ComputerState` | — | `ComputerSettings` | `check_comms`, `reboot` | `GenericComputeDriver` | 12 pass, 5 n/a, 0 fail |
-| [CPU](cpu.md) | `CpuDriver` | `CpuState` | — | `CpuSettings` | `check_comms`, `reboot` | `GenericCpuDriver` | 12 pass, 5 n/a, 0 fail |
-| [Memory](memory.md) | `MemoryDriver` | `MemoryState` | — | `MemorySettings` | `check_comms`, `reboot` | `GenericMemoryDriver` | 12 pass, 5 n/a, 0 fail |
-| [GPU](gpu.md) | `GpuDriver` | `GpuState` | — | `GpuSettings` | `check_comms`, `reboot` | `GenericGpuDriver` | 12 pass, 5 n/a, 0 fail |
-| [Fan](fan.md) | `FanDriver` | `FanState` | — | `FanSettings` | `check_comms`, `reboot` | `GenericFanDriver` | 12 pass, 5 n/a, 0 fail |
-| [Disk](disk.md) | `DiskDriver` | `DiskState` | — | `DiskSettings` | `check_comms`, `reboot` | `GenericDiskDriver` | 12 pass, 5 n/a, 0 fail |
-| [Network interface](network-interface.md) | `NetworkInterfaceDriver` | `NetworkInterfaceState` | — | `NetworkInterfaceSettings` | `check_comms`, `reboot` | `GenericNetworkInterfaceDriver` | 12 pass, 5 n/a, 0 fail |
+| [Computer](compute.md) | `ComputeDriver` | `ComputerState` | — | `ComputerConfig` | `check_comms`, `reboot` | `GenericComputeDriver` | 12 pass, 5 n/a, 0 fail |
+| [CPU](cpu.md) | `CpuDriver` | `CpuState` | — | `CpuConfig` | `check_comms`, `reboot` | `GenericCpuDriver` | 12 pass, 5 n/a, 0 fail |
+| [Memory](memory.md) | `MemoryDriver` | `MemoryState` | — | `MemoryConfig` | `check_comms`, `reboot` | `GenericMemoryDriver` | 12 pass, 5 n/a, 0 fail |
+| [GPU](gpu.md) | `GpuDriver` | `GpuState` | — | `GpuConfig` | `check_comms`, `reboot` | `GenericGpuDriver` | 12 pass, 5 n/a, 0 fail |
+| [Fan](fan.md) | `FanDriver` | `FanState` | — | `FanConfig` | `check_comms`, `reboot` | `GenericFanDriver` | 12 pass, 5 n/a, 0 fail |
+| [Disk](disk.md) | `DiskDriver` | `DiskState` | — | `DiskConfig` | `check_comms`, `reboot` | `GenericDiskDriver` | 12 pass, 5 n/a, 0 fail |
+| [Network interface](network-interface.md) | `NetworkInterfaceDriver` | `NetworkInterfaceState` | — | `NetworkInterfaceConfig` | `check_comms`, `reboot` | `GenericNetworkInterfaceDriver` | 12 pass, 5 n/a, 0 fail |
 
 `—` under `command()` marks a sensor: it takes settings, never commands. `FocDriver` is not a part type of its own: it is a `ServoDriver` with a model slot inside, shown on the [servo page](servo.md).

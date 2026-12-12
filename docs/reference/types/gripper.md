@@ -19,8 +19,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|---|
 | `read()` | — | JointState | `GripperDriver` |
 | `command()` | command: GripperCommand | None | `GripperDriver` |
-| `settings()` | — | GripperSettings | `GripperDriver` |
-| `configure()` | changes: GripperSettings | GripperSettings | `GripperDriver` |
+| `settings()` | — | GripperConfig | `GripperDriver` |
+| `configure()` | changes: GripperConfig | GripperConfig | `GripperDriver` |
 | `check_comms()` | — | UtilityResult | `GripperDriver` |
 | `reboot()` | — | UtilityResult | `GripperDriver` |
 | `identify()` | — | UtilityResult | `GripperDriver` |
@@ -38,9 +38,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `JointState` | `robot_msgs.sensor.JointState` |
 | `command()` takes | `GripperCommand` | `robot_msgs.control.GripperCommand` |
-| `settings()` / `configure()` | `GripperSettings` | `robot_drivers.GripperSettings` |
+| `settings()` / `configure()` | `GripperConfig` | `robot_drivers.GripperConfig` |
 
-`GripperSettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`GripperConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|

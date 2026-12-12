@@ -9,12 +9,12 @@ The whole contract, as written in `src/robot_drivers/computer_parts.py`. `@drive
 
 It extends `ReaderUtilities`, whose calls it inherits:
 
-```python title="src/robot_drivers/compute.py" linenums="184"
---8<-- "src/robot_drivers/compute.py:184:194"
+```python title="src/robot_drivers/compute.py" linenums="185"
+--8<-- "src/robot_drivers/compute.py:185:195"
 ```
 
-```python title="src/robot_drivers/computer_parts.py" linenums="281"
---8<-- "src/robot_drivers/computer_parts.py:281:288"
+```python title="src/robot_drivers/computer_parts.py" linenums="282"
+--8<-- "src/robot_drivers/computer_parts.py:282:289"
 ```
 
 ## Calls at a glance
@@ -24,8 +24,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 | call | takes | returns | declared by |
 |---|---|---|---|
 | `read()` | — | FanState | `FanDriver` |
-| `settings()` | — | FanSettings | `FanDriver` |
-| `configure()` | changes: FanSettings | FanSettings | `FanDriver` |
+| `settings()` | — | FanConfig | `FanDriver` |
+| `configure()` | changes: FanConfig | FanConfig | `FanDriver` |
 | `check_comms()` | — | UtilityResult | `ReaderUtilities` |
 | `reboot()` | — | UtilityResult | `ReaderUtilities` |
 | `name` | attribute | str | `Part` (robot_models) |
@@ -42,9 +42,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `FanState` | `robot_drivers.computer_parts.FanState` |
 | `command()` takes | — (a sensor: no `command()`) | — |
-| `settings()` / `configure()` | `FanSettings` | `robot_drivers.computer_parts.FanSettings` |
+| `settings()` / `configure()` | `FanConfig` | `robot_drivers.computer_parts.FanConfig` |
 
-`FanSettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`FanConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|

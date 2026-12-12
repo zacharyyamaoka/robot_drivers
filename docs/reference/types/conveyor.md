@@ -19,8 +19,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|---|
 | `read()` | — | JointState | `ConveyorDriver` |
 | `command()` | command: ServoCommand | None | `ConveyorDriver` |
-| `settings()` | — | ConveyorSettings | `ConveyorDriver` |
-| `configure()` | changes: ConveyorSettings | ConveyorSettings | `ConveyorDriver` |
+| `settings()` | — | ConveyorConfig | `ConveyorDriver` |
+| `configure()` | changes: ConveyorConfig | ConveyorConfig | `ConveyorDriver` |
 | `check_comms()` | — | UtilityResult | `ConveyorDriver` |
 | `reboot()` | — | UtilityResult | `ConveyorDriver` |
 | `identify()` | — | UtilityResult | `ConveyorDriver` |
@@ -38,9 +38,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `JointState` | `robot_msgs.sensor.JointState` |
 | `command()` takes | `ServoCommand` | `robot_msgs.control.ServoCommand` |
-| `settings()` / `configure()` | `ConveyorSettings` | `robot_drivers.ConveyorSettings` |
+| `settings()` / `configure()` | `ConveyorConfig` | `robot_drivers.ConveyorConfig` |
 
-`ConveyorSettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`ConveyorConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|

@@ -9,12 +9,12 @@ The whole contract, as written in `src/robot_drivers/computer_parts.py`. `@drive
 
 It extends `ReaderUtilities`, whose calls it inherits:
 
-```python title="src/robot_drivers/compute.py" linenums="184"
---8<-- "src/robot_drivers/compute.py:184:194"
+```python title="src/robot_drivers/compute.py" linenums="185"
+--8<-- "src/robot_drivers/compute.py:185:195"
 ```
 
-```python title="src/robot_drivers/computer_parts.py" linenums="301"
---8<-- "src/robot_drivers/computer_parts.py:301:308"
+```python title="src/robot_drivers/computer_parts.py" linenums="302"
+--8<-- "src/robot_drivers/computer_parts.py:302:309"
 ```
 
 ## Calls at a glance
@@ -24,8 +24,8 @@ Every member a driver of this type must have. The first rows are this type's; th
 | call | takes | returns | declared by |
 |---|---|---|---|
 | `read()` | — | NetworkInterfaceState | `NetworkInterfaceDriver` |
-| `settings()` | — | NetworkInterfaceSettings | `NetworkInterfaceDriver` |
-| `configure()` | changes: NetworkInterfaceSettings | NetworkInterfaceSettings | `NetworkInterfaceDriver` |
+| `settings()` | — | NetworkInterfaceConfig | `NetworkInterfaceDriver` |
+| `configure()` | changes: NetworkInterfaceConfig | NetworkInterfaceConfig | `NetworkInterfaceDriver` |
 | `check_comms()` | — | UtilityResult | `ReaderUtilities` |
 | `reboot()` | — | UtilityResult | `ReaderUtilities` |
 | `name` | attribute | str | `Part` (robot_models) |
@@ -42,9 +42,9 @@ Every member a driver of this type must have. The first rows are this type's; th
 |---|---|---|
 | `read()` returns | `NetworkInterfaceState` | `robot_drivers.computer_parts.NetworkInterfaceState` |
 | `command()` takes | — (a sensor: no `command()`) | — |
-| `settings()` / `configure()` | `NetworkInterfaceSettings` | `robot_drivers.computer_parts.NetworkInterfaceSettings` |
+| `settings()` / `configure()` | `NetworkInterfaceConfig` | `robot_drivers.computer_parts.NetworkInterfaceConfig` |
 
-`NetworkInterfaceSettings`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
+`NetworkInterfaceConfig`'s fields. `configure()` takes a partial value: the fields left `None` are not changed; a field the device reads as `None` is one it does not support.
 
 | field | type | default |
 |---|---|---|
