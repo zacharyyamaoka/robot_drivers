@@ -23,21 +23,56 @@ nav:
   - Home: index.md
   - Tutorial:
       - tutorial/index.md
-      - Check a driver: tutorial/check-a-driver.md
+      - 1 · Drive the generic servo: tutorial/first-servo.md
+      - 2 · Check a driver: tutorial/check-a-driver.md
+      - 3 · Write your own driver: tutorial/your-own-driver.md
   - Gallery: gallery/
   - How-to:
       - how-to/index.md
-      - Adopt the ladder in a driver: how-to/adopt-the-ladder.md
+      - Write a driver for a new device: how-to/write-a-driver.md
+      - Add a new part type: how-to/add-a-part-type.md
+      - Use a custom physics model: how-to/custom-physics.md
+      - Run a driver's utilities: how-to/run-utilities.md
+      - Run DriverTests in your driver's CI: how-to/driver-tests-ci.md
+      - Adopt the ladder with a DriverSpec: how-to/adopt-the-ladder.md
       - Wrap a driver as a component: how-to/component.md
       - Add a new device, update a driver: how-to/add-a-device.md
       - Read the registry: how-to/registry-cli.md
   - Reference:
       - reference/index.md
-      - Driver registry: registry/index.md
+      # WHY listed one by one: tools/make_driver_type_docs.py writes these pages and tests/test_driver_type_docs.py
+      # checks each one is here.
+      - Driver types:
+          - reference/types/index.md
+          - Servo: reference/types/servo.md
+          - Gripper: reference/types/gripper.md
+          - Conveyor: reference/types/conveyor.md
+          - RGB camera: reference/types/camera-rgb.md
+          - RGB-D camera: reference/types/camera-rgbd.md
+          - Hyperspectral camera: reference/types/camera-hyperspectral.md
+          - Encoder: reference/types/encoder.md
+          - CAN bus: reference/types/can-bus.md
+          - Switch (light): reference/types/switch-light.md
+          - Computer: reference/types/compute.md
+          - CPU: reference/types/cpu.md
+          - Memory: reference/types/memory.md
+          - GPU: reference/types/gpu.md
+          - Fan: reference/types/fan.md
+          - Disk: reference/types/disk.md
+          - Network interface: reference/types/network-interface.md
+      - check and Report: reference/check.md
+      - Testing a driver package: reference/testing.md
       - The D-ladder: reference/ladder.md
+      - driver_type and utility: reference/driver-type.md
+      - Package API: reference/package.md
       - Component: reference/component.md
+      - Driver registry: registry/index.md
   - Explanation:
       - explanation/index.md
+      - The three pieces: explanation/three-pieces.md
+      - The protocol and its description: explanation/protocol-and-description.md
+      - Twins and physics: explanation/twins.md
+      - The D-ladder: explanation/ladder.md
       - Scope: explanation/scope.md
       - System: explanation/system.md
       - Domain model: explanation/domain-model.md
@@ -50,6 +85,8 @@ hooks:
   - tools/mkdocs_hooks/gallery_cards.py
   - tools/mkdocs_hooks/registry.py
   - tools/mkdocs_hooks/hero.py
+  - tools/mkdocs_hooks/driver_types.py   # fails --strict while a Reference › Driver types page is stale
+  - tools/mkdocs_hooks/source_of.py      # <!-- source-of: module.name --> -> the object's real lines
 extra_css:
   - stylesheets/extra.css
 extra_javascript:

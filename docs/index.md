@@ -36,7 +36,8 @@ one: <figure class="hero" markdown>![what it shows](assets/hero.png)<figcaption>
 documentation"): the docs map is for someone already on the docs site. -->
 | | |
 |---|---|
-| [Tutorial](tutorial/index.md) | learn it by doing, simple → complex (the [gallery](gallery/index.md), in order) |
-| [How-to](how-to/index.md) | recipes for one goal each |
-| [Reference](reference/index.md) | the API, generated from the code |
-| [Explanation](explanation/index.md) | why: the [scope](explanation/scope.md), the [contract](explanation/contract.md), the [decisions](peps/index.md) |
+| [Tutorial](tutorial/index.md) | learn it by doing in three steps: drive the generic servo, watch a broken driver fail, write your own |
+| [Gallery](gallery/index.md) | runnable examples with pictures: one protocol on three physics, broken drivers going red, every type's scorecard |
+| [How-to](how-to/index.md) | one goal each: [write a driver for a new device](how-to/write-a-driver.md), [add a part type](how-to/add-a-part-type.md), [custom physics](how-to/custom-physics.md), [utilities](how-to/run-utilities.md), [DriverTests in CI](how-to/driver-tests-ci.md) |
+| [Reference](reference/index.md) | [one page per driver type](reference/types/index.md), each led by its protocol's source; the API, generated from the code |
+| [Explanation](explanation/index.md) | why: [the three pieces](explanation/three-pieces.md), [protocol and description](explanation/protocol-and-description.md), [twins and physics](explanation/twins.md), [the ladder](explanation/ladder.md), the [decisions](peps/index.md) |

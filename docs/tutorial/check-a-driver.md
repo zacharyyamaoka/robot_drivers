@@ -1,8 +1,8 @@
-# Check a driver
+# 2 · Check a driver
 
-The README's quick start runs the servo suite on the stock generic servo. Moved here from the README (Zach,
-2026-12-11: "really slim it down... most of the stuff should be in the documentation"); `tests/test_readme.py` runs
-the marked block and checks its output, exactly as it does the README's.
+The [first step](first-servo.md) judged the stock servo and everything passed. A suite that only ever says pass
+proves nothing, so here it says fail: a driver that ignores its commands. `tests/test_readme.py` runs the marked
+block and checks its output, as it does the README's quick start.
 
 <!-- --8<-- [start:failing-driver] -->
 A driver that ignores its commands fails the same suite:
@@ -26,8 +26,41 @@ ServoDriver: 14 pass, 1 fail
 ```
 <!-- --8<-- [end:failing-driver] -->
 
-A driver package adopts the whole ladder in one test file (the shape, not run here: it imports a driver package):
+## Read why it failed
 
+Each failure carries the reason, in the words of the check that failed:
+
+```python
+for name, why in report.failed:
+    print(f"{name}: {why}")
+```
+
+```text
+command: after 300 ticks the servo is 5.730 deg from a 5.73 deg step
+```
+
+The servo command rule steps the target 0.1 rad (5.7°) and allows 25 % of it as error after 300 ticks (3 s at 10 ms).
+`LazyServo` never moved, so it is the whole step away. The rule's code is on the
+[servo reference page](../reference/types/servo.md#conformance), under *Command rule*.
+
+## The verdict is a value
+
+`check` returns a `Report`. It is falsy when anything failed, so a test can assert it directly:
+
+```python
+print(bool(report), report.ok, len(report.passed), [name for name, _ in report.na])
+```
+
+```text
+False False 14 ['camera_info', 'encoder_zero']
+```
+
+## In a driver package
+
+A driver package adopts the whole ladder in one test file. This is the shape (not run here: it imports
+`driver_moteus`, a driver package):
+
+<!-- not run: imports driver_moteus, a separate package -->
 ```python
 from robot_drivers import ServoDriver
 from robot_drivers.testing import DriverTests
@@ -39,4 +72,6 @@ class TestMoteus(DriverTests):
     replay_bundle = "docs/evidence"
 ```
 
-More: [adopt the ladder in a driver](../how-to/adopt-the-ladder.md).
+How to run it in CI: [run DriverTests in your driver's CI](../how-to/driver-tests-ci.md).
+
+**Next:** [3 · Write your own driver](your-own-driver.md), from nothing, red first, then green.

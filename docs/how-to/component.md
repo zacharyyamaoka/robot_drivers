@@ -8,12 +8,16 @@ The wrapping lives in robot_components (2026-12-11, docs/peps/0001 amendment): r
 import numpy as np
 from robot_msgs.control import ServoCommand
 
-from robot_drivers import IdealServo
+from robot_drivers import GenericServoDriver
 from robot_components import component
 
-servo = component(IdealServo("hinge"))
+servo = component(GenericServoDriver("hinge"))
 out = servo.update(set_state=ServoCommand(name=("hinge",), position=np.array([0.05])))
 print(type(servo).__name__, out.current_state.name, out.diagnostics.level)
+```
+
+```text
+ServoComponent ('hinge',) ok
 ```
 
 `component` picks robot_components' class for the driver's part type (`ServoComponent`, `CameraComponent`,
