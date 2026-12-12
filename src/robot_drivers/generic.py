@@ -484,12 +484,6 @@ def __getattr__(name: str) -> Any:
         warnings.warn("robot_drivers.generic.GenericServo is GenericFOCDriver now (docs/peps/0004)", DeprecationWarning,
                       stacklevel=2)
         return GenericFOCDriver
-    if name == "FirmwareSettings":  # WHY (robot_msgs 0.37, Zach 2026-12-11): settings are configuration.
-        import warnings
-
-        warnings.warn("robot_drivers.generic.FirmwareSettings is FirmwareConfig now (robot_msgs 0.37: Settings -> Config)",
-                      DeprecationWarning, stacklevel=2)
-        return FirmwareConfig
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 

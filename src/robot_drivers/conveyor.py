@@ -69,8 +69,6 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 CONVEYOR = ConveyorDriver.__contract__
 
-# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
-_SETTINGS_TO_CONFIG = {"ConveyorSettings": ("ConveyorConfig", "robot_msgs 0.37: Settings -> Config")}
-__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Conveyor": "ConveyorDriver"}, globals())
+__getattr__ = renamed(__name__, {"Conveyor": "ConveyorDriver"}, globals())
 
 __all__ = ["CONVEYOR", "ConveyorDriver", "ConveyorConfig", "UTILITIES"]

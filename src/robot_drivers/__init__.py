@@ -188,10 +188,6 @@ _RENAMED: dict[str, str] = {
     "IdealCanBus": "GenericCanBusDriver",
     # WHY (2026-12-11, docs/peps/0004): `GenericServo` is `GenericFOCDriver` now.
     "GenericServo": "GenericFOCDriver",
-    # WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): every *Settings is *Config now.
-    "ComputerSettings": "ComputerConfig", "ConveyorSettings": "ConveyorConfig", "EncoderSettings": "EncoderConfig",
-    "GripperSettings": "GripperConfig", "ReaderSettings": "ReaderConfig", "ServoSettings": "ServoConfig",
-    "SwitchSettings": "SwitchConfig",
     # WHY (Zach, 2026-12-11: the Contract is "just serializing the protocol as raw data"): a driver type's description.
     "Contract": "DriverDescription",
 }
@@ -204,7 +200,6 @@ def __getattr__(name: str):
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     import warnings
 
-    note = ("docs/peps/0004" if name == "GenericServo" else
-            "robot_msgs 0.37: Settings -> Config" if name.endswith("Settings") else "docs/peps/0008")
+    note = "docs/peps/0004" if name == "GenericServo" else "docs/peps/0008"
     warnings.warn(f"robot_drivers.{name} is {new} now ({note})", DeprecationWarning, stacklevel=2)
     return globals()[new]

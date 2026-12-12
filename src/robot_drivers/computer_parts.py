@@ -322,7 +322,7 @@ COMPUTER_PARTS: dict[str, Contract] = {c.key: c for c in (CPU, MEMORY, GPU, FAN,
 """Every computer-part contract by key: ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``, ``network_interface``."""
 
 # WHY wire aliases (robot_msgs 0.37): recordings carry the old registry names ("robot_drivers.compute/ComputerSettings");
-# they still decode to the renamed class. That is data on disk: keep these even once the Python aliases go.
+# they still decode to the renamed class. That is data on disk: these stay, though the Python *Settings names went.
 alias_name(f"{__name__}/CpuSettings", CpuConfig.type_name)
 alias_name(f"{__name__}/MemorySettings", MemoryConfig.type_name)
 alias_name(f"{__name__}/GpuSettings", GpuConfig.type_name)
@@ -330,9 +330,7 @@ alias_name(f"{__name__}/FanSettings", FanConfig.type_name)
 alias_name(f"{__name__}/DiskSettings", DiskConfig.type_name)
 alias_name(f"{__name__}/NetworkInterfaceSettings", NetworkInterfaceConfig.type_name)
 
-# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
-_SETTINGS_TO_CONFIG = {"CpuSettings": ("CpuConfig", "robot_msgs 0.37: Settings -> Config"), "MemorySettings": ("MemoryConfig", "robot_msgs 0.37: Settings -> Config"), "GpuSettings": ("GpuConfig", "robot_msgs 0.37: Settings -> Config"), "FanSettings": ("FanConfig", "robot_msgs 0.37: Settings -> Config"), "DiskSettings": ("DiskConfig", "robot_msgs 0.37: Settings -> Config"), "NetworkInterfaceSettings": ("NetworkInterfaceConfig", "robot_msgs 0.37: Settings -> Config")}
-__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "CpuPart": "CpuDriver", "MemoryPart": "MemoryDriver", "GpuPart": "GpuDriver",
+__getattr__ = renamed(__name__, {"CpuPart": "CpuDriver", "MemoryPart": "MemoryDriver", "GpuPart": "GpuDriver",
                                  "FanPart": "FanDriver", "DiskPart": "DiskDriver",
                                  "NetworkInterfacePart": "NetworkInterfaceDriver"}, globals())
 

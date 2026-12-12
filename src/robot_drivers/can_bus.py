@@ -211,9 +211,7 @@ def _joined(ids: list[int]) -> str:
     return ",".join(str(each) for each in ids)
 
 
-# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
-_SETTINGS_TO_CONFIG = {"CanBusSettings": ("CanBusConfig", "robot_msgs 0.37: Settings -> Config")}
-__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "CanBus": "CanBusDriver", "IdealCanBus": "GenericCanBusDriver"}, globals())
+__getattr__ = renamed(__name__, {"CanBus": "CanBusDriver", "IdealCanBus": "GenericCanBusDriver"}, globals())
 
 __all__ = [
     "BUS_OFF_COUNT", "CAN_BUS", "CAN_BUS_STATES", "CanBusDriver", "CanBusConfig", "CanBusStatus", "GenericCanBusDriver",

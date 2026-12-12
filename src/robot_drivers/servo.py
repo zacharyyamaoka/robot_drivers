@@ -73,8 +73,6 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 SERVO = ServoDriver.__contract__
 """The servo's Contract, derived from `ServoDriver` (docs/peps/0008); kept for the code that reads a Contract."""
 
-# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
-_SETTINGS_TO_CONFIG = {"ServoSettings": ("ServoConfig", "robot_msgs 0.37: Settings -> Config")}
-__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Servo": "ServoDriver"}, globals())
+__getattr__ = renamed(__name__, {"Servo": "ServoDriver"}, globals())
 
 __all__ = ["OPTIONAL_UTILITIES", "SERVO", "ServoDriver", "ServoConfig", "UTILITIES"]

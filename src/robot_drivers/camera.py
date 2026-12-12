@@ -139,9 +139,7 @@ CAMERA_DRIVERS: dict[str, type] = {"rgb": RgbCameraDriver, "rgbd": RgbdCameraDri
                                    "hyperspectral": HyperspectralCameraDriver}
 """Camera kind -> its driver type."""
 
-# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
-_SETTINGS_TO_CONFIG = {"CameraSettings": ("CameraConfig", "robot_msgs 0.37: Settings -> Config")}
-__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Camera": "CameraDriver", "RgbCamera": "RgbCameraDriver",
+__getattr__ = renamed(__name__, {"Camera": "CameraDriver", "RgbCamera": "RgbCameraDriver",
                                  "RgbdCamera": "RgbdCameraDriver", "HyperspectralCamera": "HyperspectralCameraDriver"},
                       globals())
 

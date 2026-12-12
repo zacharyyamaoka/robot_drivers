@@ -214,13 +214,11 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 COMPUTE = ComputeDriver.__contract__
 
 # WHY wire aliases (robot_msgs 0.37): recordings carry the old registry names ("robot_drivers.compute/ComputerSettings");
-# they still decode to the renamed class. That is data on disk: keep these even once the Python aliases go.
+# they still decode to the renamed class. That is data on disk: these stay, though the Python *Settings names went.
 alias_name(f"{__name__}/ReaderSettings", ReaderConfig.type_name)
 alias_name(f"{__name__}/ComputerSettings", ComputerConfig.type_name)
 
-# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
-_SETTINGS_TO_CONFIG = {"ComputerSettings": ("ComputerConfig", "robot_msgs 0.37: Settings -> Config"), "ReaderSettings": ("ReaderConfig", "robot_msgs 0.37: Settings -> Config")}
-__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Computer": "ComputeDriver"}, globals())
+__getattr__ = renamed(__name__, {"Computer": "ComputeDriver"}, globals())
 
 __all__ = ["COMPUTE", "ClockState", "ComputeDriver", "ComputerConfig", "ComputerState", "ReaderConfig",
            "ReaderUtilities", "UTILITIES"]
