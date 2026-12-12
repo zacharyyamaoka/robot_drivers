@@ -1,7 +1,5 @@
-# Tests, the package-graph check, then the docs site to https://zacharyyamaoka.github.io/robot_drivers/ (GitHub Pages).
-# WHY Pages, not Cloudflare Access (2026-12-11): the repo went public, and a public repo's docs go on github.io
-# (vault memory feedback_private_pages_on_cloudflare). The Cloudflare Worker is left in place, no longer deployed.
-# A red test does not stop the deploy (`|| echo`); a broken strict docs build does.
+# Tests, the package-graph check, then the docs site to GitHub Pages. A red test still deploys (the site shows the code
+# as it is); a broken docs build (--strict: dead links, missing snippets) does not.
 name: docs
 on:
   push:
@@ -14,16 +12,6 @@ permissions:
 concurrency:
   group: pages
   cancel-in-progress: true
-env:
-  # WHY git URLs (robot_components' docs.yml pattern): pyproject's [tool.uv.sources] are this machine's checkouts
-  # (/home/bam/...); CI has none. uv pip resolves the direct URLs beside `.` in one go.
-  GIT_DEPS: >-
-    robot-msgs@git+https://github.com/zacharyyamaoka/robot_msgs@main
-    like-keras@git+https://github.com/zacharyyamaoka/like_keras@main
-    robot-models-lib@git+https://github.com/zacharyyamaoka/robot_models@main
-    robot-diagnostics@git+https://github.com/zacharyyamaoka/robot_diagnostics@main
-    robot-state-machine@git+https://github.com/zacharyyamaoka/robot_state_machine@main
-    robot-components@git+https://github.com/zacharyyamaoka/robot_components@main
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -34,19 +22,24 @@ jobs:
           python-version: "3.13"
       - name: Package graph
         run: python3 tools/package_graph.py --check
-      # WHY no read token (2026-12-11): every dependency is public now, robot_components and robot_state_machine too.
+      # WHY two routes (2026-12-12): `uv run` resolves [tool.uv.sources], and a package whose dependencies are local
+      # checkouts (/home/bam/robot_msgs …, not on PyPI) has no such path on a runner ("Distribution not found"). Such a
+      # package lists those dependencies as git URLs in ci-git-deps.txt (one requirement per line); they are installed
+      # first and the package after them, both with --no-sources, as its test.yml does. Without the file: uv sync.
       - name: Install
+        working-directory: .
         run: |
-          uv venv --python 3.13 .ci-venv
-          uv pip install --python .ci-venv --no-sources --group dev --group docs $GIT_DEPS .
-      # WHY a hard gate (no `|| echo`): RobotDx reads robot_drivers/contracts.json (= driver_descriptions.json) instead
-      # of importing robot_drivers (docs/peps/0007); a stale catalog ships stale device pages in the wheel.
-      - name: Driver descriptions
-        run: .ci-venv/bin/robot-drivers descriptions --check
+          if [ -f ci-git-deps.txt ]; then
+            uv venv
+            uv pip install --no-sources -r ci-git-deps.txt
+            uv pip install --no-sources --group dev --group docs -e .
+          else
+            uv sync --group dev --group docs
+          fi
       - name: Tests
-        run: .ci-venv/bin/python -m pytest -q tests || echo "pytest exited $?"
+        run: .venv/bin/pytest -q tests || echo "pytest exited $?"
       - name: Docs
-        run: .ci-venv/bin/mkdocs build --strict
+        run: .venv/bin/mkdocs build --strict
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

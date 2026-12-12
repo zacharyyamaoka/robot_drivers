@@ -37,7 +37,10 @@ robot_drivers = "robot_drivers.launcher:target"
 # WHY like-keras[rerun,foxglove] (Zach, 2026-12-11: open any device in Foxglove or Rerun by starting its data recorder):
 # `lk start <device> --record rerun,foxglove` (like_keras A87) runs from this env and refuses without both viewer SDKs.
 dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.11.0", "pyyaml>=6", "robot-components>=0.1.0",
-       "like-keras[rerun,foxglove]>=0.1.0", "robot-component-viz>=0.1.0"]
+       "like-keras[rerun,foxglove]>=0.1.0"]
+# WHY its own group (2026-12-12): robot-component-viz is a PRIVATE repo, so CI's `--group dev` install (ci-git-deps.txt,
+# no credentials) cannot fetch it. Nothing here imports it; locally `uv sync --group dev --group viewers`.
+viewers = ["robot-component-viz>=0.1.0"]
 # WHY pinned majors: every package's site must look the same; bump them here in the template, then `copier update`.
 docs = [
     "mkdocs>=1.6,<2",          # 2.0 drops plugins; stay on 1.x until Zensical
