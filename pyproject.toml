@@ -34,7 +34,10 @@ robot_drivers = "robot_drivers.launcher:target"
 [dependency-groups]
 # WHY mujoco + pyyaml: the moved rulers run a firmware twin over a shared MuJoCo world, as robot_models' test extra did.
 # WHY robot-components: the D3 rulers and tests/test_component_fallback.py run every driver inside its component.
-dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.11.0", "pyyaml>=6", "robot-components>=0.1.0"]
+# WHY like-keras[rerun,foxglove] (Zach, 2026-12-11: open any device in Foxglove or Rerun by starting its data recorder):
+# `lk start <device> --record rerun,foxglove` (like_keras A87) runs from this env and refuses without both viewer SDKs.
+dev = ["pytest>=8", "robot-models-lib[mujoco]>=0.11.0", "pyyaml>=6", "robot-components>=0.1.0",
+       "like-keras[rerun,foxglove]>=0.1.0", "robot-component-viz>=0.1.0"]
 # WHY pinned majors: every package's site must look the same; bump them here in the template, then `copier update`.
 docs = [
     "mkdocs>=1.6,<2",          # 2.0 drops plugins; stay on 1.x until Zensical
@@ -61,6 +64,7 @@ robot-models-lib = { path = "/home/bam/robot_models", editable = true }
 robot-msgs = { path = "/home/bam/robot_msgs", editable = true }
 robot-components = { path = "/home/bam/robot_components", editable = true }
 like-keras = { path = "/home/bam/like_keras", editable = true }
+robot-component-viz = { path = "/home/bam/robot_component_viz", editable = true }
 robot-diagnostics = { path = "/home/bam/robot_diagnostics", editable = true }
 robot-state-machine = { path = "/home/bam/robot_state_machine", editable = true }
 
