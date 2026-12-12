@@ -809,6 +809,9 @@ def _servo_twin_model(part: Any, model: Any) -> None:
     part.command(ServoCommand(name=(part.name,), position=np.array([math.nan]), mode=("stop",)))
 
 
+CAMERA_ALIKE = 0.8  # best-channel rank correlation between read()'s frame and the model's
+
+
 def _camera_twin_model(part: Any, model: Any) -> None:
     """Set the exposure through the outside; the model inside must render at it, and the outside returns its frame."""
     current = part.settings()
@@ -836,10 +839,13 @@ def _camera_twin_model(part: Any, model: Any) -> None:
         assert ours[0].shape == theirs.shape, (
             f"at {exposure_s} s the frame read() returns is {ours[0].shape[1]}x{ours[0].shape[0]}, the model inside the "
             f"twin rendered {theirs.shape[1]}x{theirs.shape[0]}")
-        # WHY the best channel's |correlation|, not equality: the outside develops the model's linear frame through its
-        # own ISP (rgb8 or bgr8, gamma, a test card's (level, flipped, 1 - level) mapping, a spectral cube's bands).
-        alike = max(_correlation(channel, theirs) for channel in ours)
-        assert alike >= 0.99, (
+        # WHY the best channel's |rank correlation|, not equality: the outside develops the model's linear frame through
+        # its own ISP (rgb8 or bgr8, gamma, a test card's (level, flipped, 1 - level) mapping, a spectral cube's bands).
+        # WHY ranks and 0.8 (2026-12-12): a gamma curve keeps pixel order but not linearity, and a real ISP adds read and
+        # shot noise -- driver_realsense's honest twin scores Pearson 0.90-0.96 on the dim test card. A frame NOT drawn
+        # by the model scores near 0, so 0.8 still separates "reads the inside" from "renders its own".
+        alike = max(_correlation(_ranks(channel), _ranks(theirs)) for channel in ours)
+        assert alike >= CAMERA_ALIKE, (
             f"at {exposure_s} s the frame read() returns is not the one the model inside the twin rendered "
             f"(best channel correlation {alike:.3f}): the outside does not read the inside")
 
@@ -853,6 +859,14 @@ def _grey(data: Any) -> np.ndarray:
 def _channels(data: Any) -> list[np.ndarray]:
     values = np.asarray(data, dtype=float)
     return [values[..., index] for index in range(values.shape[-1])] if values.ndim == 3 else [values]
+
+
+def _ranks(image: np.ndarray) -> np.ndarray:
+    """Each pixel's rank in its image (0 = darkest): what survives any monotonic curve such as gamma."""
+    # WHY tied pixels share their mean rank: ordinal ranks would make two flat frames look perfectly alike.
+    values, index, counts = np.unique(image.reshape(-1), return_inverse=True, return_counts=True)
+    mean_rank = np.cumsum(counts) - (counts + 1) / 2.0
+    return mean_rank[index].reshape(image.shape)
 
 
 def _correlation(a: np.ndarray, b: np.ndarray) -> float:

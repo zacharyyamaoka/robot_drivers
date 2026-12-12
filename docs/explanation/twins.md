@@ -72,7 +72,7 @@ twin_model: commanded a 5.73 deg step through the outside: the model inside the 
 
     Servo: after `TICKS` ticks toward a `SERVO_STEP_RAD` step, the model inside moved within 25 % of the step, and
     `read()` moved the same amount to 1 % of the step (0.057°). Camera: twice the exposure set through `configure`,
-    the model inside renders brighter, and `read()`'s colour matches the model's frame (correlation ≥ 0.99, so any
+    the model inside renders brighter, and `read()`'s colour matches the model's frame (rank correlation ≥ 0.8, so any
     ISP may sit between). A part type with no Twin protocol is n/a; a part with no `model` is not a twin (n/a in the
     suite, a FAIL in `DriverRulers` when the driver declares `inner`). The ruler is `test_the_twin_moves_its_model`;
     the mutant test is `test_a_twin_whose_model_is_a_decoy_fails_the_model_ruler`.

@@ -132,3 +132,17 @@ def test_a_camera_with_auto_exposure_is_set_to_manual_in_the_same_configure():
             super()._apply(changes)
 
     check_twin_model(Case("auto", CAMERA_RGBD, make=lambda: AutoExposing("front", model=ideal_lens())))
+
+
+def test_the_camera_comparison_survives_gamma_and_noise_but_not_an_unrelated_frame():
+    """WHY (2026-12-12): driver_realsense's honest twin develops the model's frame through gamma and sensor noise
+    (Pearson 0.90-0.96); a frame the model did not draw, or two flat frames, must still score below the bar."""
+    import numpy as np
+    from robot_drivers.conformance import CAMERA_ALIKE, _correlation, _ranks
+
+    rng = np.random.default_rng(0)
+    linear = np.linspace(0.0, 0.03, 64 * 48).reshape(48, 64) + rng.normal(0.0, 0.002, (48, 64)).clip(0)
+    developed = np.round(255 * np.clip(linear / 0.03, 0, 1) ** (1 / 2.2) + rng.normal(0.0, 6.0, linear.shape))
+    assert _correlation(_ranks(developed), _ranks(linear)) >= CAMERA_ALIKE
+    assert _correlation(_ranks(rng.random((48, 64))), _ranks(linear)) < CAMERA_ALIKE
+    assert _correlation(_ranks(np.zeros((48, 64))), _ranks(np.ones((48, 64)))) == 0.0
