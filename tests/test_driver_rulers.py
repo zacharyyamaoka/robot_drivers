@@ -157,7 +157,7 @@ INNER_SERVO = """
 def test_a_driver_that_declares_its_inner_seam_gets_the_rulers_there_too(tmp_path):
     outcomes = _run(tmp_path, INNER_SERVO)
     assert outcomes["TestInnerRulers::test_inner_model_conformance[command]"] == "passed"
-    assert outcomes["TestInnerRulers::test_inner_model_conformance[reboot]"] == "passed"
+    assert outcomes["TestInnerRulers::test_inner_model_conformance[reset]"] == "passed"
     assert outcomes["TestInnerRulers::test_an_inner_model_that_ignores_commands_fails_conformance"] == "passed"
     assert "failed" not in outcomes.values(), outcomes
 

@@ -15,7 +15,7 @@ pytest then collects, for that driver:
   answers identically (accept / reject / clamp); a declared bundle that is on this machine but empty fails;
 - ``test_a_doctored_recording_fails_the_replay``: the replay can say no;
 - ``test_a_twin_that_ignores_commands_fails_conformance``: the mutant twin fails at least one check that acts
-  (command, configure, reboot, identify): a suite the mutant passes proves nothing;
+  (command, configure, reset (the reboot check), identify): a suite the mutant passes proves nothing;
 - ``test_inner_model_conformance[<check>]`` and ``test_an_inner_model_that_ignores_commands_fails_conformance``: the
   same two on the inner seam (the physics model behind the twin, JOINT_MODEL / CAMERA_MODEL, docs/peps/0011) when the
   spec declares ``inner``; skipped otherwise;
@@ -43,7 +43,7 @@ from robot_drivers.driver_spec import INNER_SEAMS, DriverSpec
 from robot_drivers.ladder import LEVEL, check_protocol, lossy, missing_messages, model_is_standard, round_trip_mismatches
 
 # The checks that act on a part: a twin that ignores its commands must fail at least one of them.
-ACTING_CHECKS = frozenset({"command", "configure", "configure_refuses", "reboot", "identify"})
+ACTING_CHECKS = frozenset({"command", "configure", "configure_refuses", "reset", "identify"})
 
 
 class DriverRulers:

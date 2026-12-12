@@ -674,8 +674,12 @@ def check_encoder_zero(case: Case) -> None:
 # ---------------------------------------------------------------------------------------------------- the suite
 
 
+_CHECK_NAMES = {"check_reboot": "reset"}
+
 _ALL: tuple[Check, ...] = tuple(
-    Check(fn.__name__.removeprefix("check_"), (fn.__doc__ or "").strip(), fn)
+    # WHY the restart check keeps its outcome name "reset" (2026-12-11): driver repos pin check names in their own tests
+    # (driver_computer's `{"configure", "reset"} <= passed`, DriverRulers' test ids); it runs `reboot` on an outside.
+    Check(_CHECK_NAMES.get(fn.__name__, fn.__name__.removeprefix("check_")), (fn.__doc__ or "").strip(), fn)
     for fn in (
         check_surface, check_no_threads, check_utilities, check_lifecycle, check_diagnostics, check_read,
         check_camera_info, check_command, check_settings, check_configure, check_configure_refuses, check_check_comms,
