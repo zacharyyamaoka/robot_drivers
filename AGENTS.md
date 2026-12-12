@@ -3,8 +3,12 @@
 This repo follows Zach's package standard (github.com/zacharyyamaoka/package_template; `uvx copier update --trust` pulls
 template changes). Its shape is the contract between packages, so keep it:
 
-- **README is the map, docs/ is the content.** README sections between `--8<-- [start:x]` / `[end:x]` markers are
-  included into the docs home verbatim; write them once, in the README. Everything deeper goes in docs/.
+- **README is the cover page, docs/ is the content** (Zach, 2026-12-11: "really slim it down... most of the stuff
+  should be in the documentation"). The README holds exactly: title, hero (`docs/assets/hero.png`, the first gallery
+  example's first figure, refreshed by every docs build: commit it), the one-line summary, the links row, `## Quick
+  start`, `## Built on`, `## Used by`, `MIT`. Scope, the docs map, decisions live in docs/.
+  README sections between `--8<-- [start:x]` / `[end:x]` markers are included into the docs home verbatim; write
+  them once, in the README.
 - **docs/ has four kinds** (Diátaxis): tutorial/ (learning, simple → complex), how-to/ (one goal each), reference/
   (generated from docstrings — write docstrings, not pages), explanation/ (contract.md, why). Decisions are
   docs/peps/NNNN-slug.md, shown under the Explanation tab (see the "Record decisions" block below). Plus the gallery,
@@ -12,7 +16,8 @@ template changes). Its shape is the contract between packages, so keep it:
 - **One language, so its files sit at the root:** src/, tests/, examples/, pyproject.toml. A second language
   (`copier update`, answer `languages` again) moves Python into python/ beside js/ or cpp/.
 - **package.toml holds facts about this package only.** Built on is generated from it; Used by is generated from the
-  other packages' built_on (`python3 tools/package_graph.py --write --roots ~`). Never hand-edit either table.
+  other packages' built_on and from every pyproject.toml that depends on this distribution
+  (`python3 tools/package_graph.py --write --roots ~`). Never hand-edit either section.
 - **Show, don't tell** (Zach, 2026-12-10: "A picture is worth 1000 words, wherever possible include diagrams,
   videos, images"). Every docs page that explains something leads with a picture of it:
   - **Home:** a hero that says at a glance what this is: a short muted looping video (or GIF) of the real thing
