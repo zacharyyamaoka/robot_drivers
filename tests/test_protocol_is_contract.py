@@ -21,17 +21,17 @@ import robot_drivers
 _STANDARD = ("check_comms", "reboot", "identify")  # WHY reboot: renamed from reset (robot_models PEP 0016)
 _READER = ("check_comms", "reboot")
 SNAPSHOT = {
-    "servo": ("ServoDriver", "robot_drivers.servo:Servo", "servo", "robot_msgs.control.servo_settings:ServoSettings",
+    "servo": ("ServoDriver", "robot_drivers.servo:Servo", "servo", "robot_msgs.control.servo_config:ServoConfig",
               "robot_msgs.control.servo_state:ServoState", "robot_msgs.control.servo_command:ServoCommand", _STANDARD,
               "", "Servo", None),
     "camera/rgb": ("RgbCameraDriver", "robot_drivers.camera:Camera", "camera",
-                   "robot_msgs.sensor.camera_settings:CameraSettings", "robot_msgs.sensor.image:Image", None, _STANDARD,
+                   "robot_msgs.sensor.camera_config:CameraConfig", "robot_msgs.sensor.image:Image", None, _STANDARD,
                    "rgb", "Camera", None),
     "camera/rgbd": ("RgbdCameraDriver", "robot_drivers.camera:Camera", "camera",
-                    "robot_msgs.sensor.camera_settings:CameraSettings", "robot_msgs.sensor.rgbd_frame:RgbdFrame", None,
+                    "robot_msgs.sensor.camera_config:CameraConfig", "robot_msgs.sensor.rgbd_frame:RgbdFrame", None,
                     _STANDARD, "rgbd", "Camera", None),
     "camera/hyperspectral": ("HyperspectralCameraDriver", "robot_drivers.camera:Camera", "camera",
-                             "robot_msgs.sensor.camera_settings:CameraSettings", "robot_drivers.camera:SpectralFrame",
+                             "robot_msgs.sensor.camera_config:CameraConfig", "robot_drivers.camera:SpectralFrame",
                              None, _STANDARD, "hyperspectral", "Camera", None),
     "gripper": ("GripperDriver", "robot_drivers.gripper:Gripper", "gripper", "robot_drivers.gripper:GripperSettings",
                 "robot_msgs.sensor.joint_state:JointState", "robot_msgs.control.hw_sequence:GripperCommand", _STANDARD,
@@ -59,9 +59,9 @@ SNAPSHOT = {
                           "robot_drivers.computer_parts:NetworkInterfaceState", None, _READER, "", "Network interface",
                           None),
     "can_bus": ("CanBusDriver", "robot_drivers.can_bus:CanBus", "can_bus",
-                "robot_msgs.control.can_bus_settings:CanBusSettings", "robot_msgs.control.can_bus_status:CanBusStatus",
+                "robot_msgs.control.can_bus_config:CanBusConfig", "robot_msgs.control.can_bus_status:CanBusStatus",
                 None, _STANDARD, "", "CAN bus", None),
-    "switch/light": ("SwitchDriver", "robot_drivers.switch:Switch", "switch", "robot_msgs.control.switch:SwitchSettings",
+    "switch/light": ("SwitchDriver", "robot_drivers.switch:Switch", "switch", "robot_msgs.control.switch:SwitchConfig",
                      "robot_msgs.control.switch:SwitchState", "robot_msgs.control.switch:SwitchCommand", _STANDARD,
                      "light", "Switch", None),
 }

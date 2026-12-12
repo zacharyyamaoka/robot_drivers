@@ -7,7 +7,7 @@ import dataclasses
 
 import numpy as np
 import pytest
-from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 
 from robot_drivers import SERVO, IdealCamera, IdealServo
 from robot_drivers.component import COMPONENT_CLASS, check_component, component, contract_of
@@ -29,7 +29,7 @@ def from_vendor(vendor, kind):
 
 SAMPLES = (ServoState(name=("hinge",), position=np.array([0.1]), velocity=np.array([0.0]), effort=np.array([0.2])),
            ServoCommand(name=("hinge",), position=np.array([0.05])),
-           ServoSettings(max_effort=1.5, max_velocity=2.0))
+           ServoConfig(max_effort=1.5, max_velocity=2.0))
 CODEC = MessageCodec(SAMPLES, as_vendor, from_vendor)
 
 
@@ -40,7 +40,7 @@ def test_the_levels_are_d0_to_d3_in_order():
 
 
 def test_a_servo_converts_its_state_command_and_settings():
-    assert standard_messages(SERVO) == (ServoState, ServoCommand, ServoSettings)
+    assert standard_messages(SERVO) == (ServoState, ServoCommand, ServoConfig)
 
 
 def test_d1_a_faithful_codec_round_trips_and_a_lossy_one_does_not():
@@ -50,7 +50,7 @@ def test_d1_a_faithful_codec_round_trips_and_a_lossy_one_does_not():
 
 def test_d1_a_codec_missing_a_standard_message_is_named():
     assert missing_messages(CODEC, SERVO) == ()
-    assert missing_messages(dataclasses.replace(CODEC, samples=SAMPLES[:2]), SERVO) == ("ServoSettings",)
+    assert missing_messages(dataclasses.replace(CODEC, samples=SAMPLES[:2]), SERVO) == ("ServoConfig",)
 
 
 def test_d1_a_conversion_that_drops_a_field_is_named():
@@ -58,7 +58,7 @@ def test_d1_a_conversion_that_drops_a_field_is_named():
         return kind(**{k: v for k, v in vendor.items() if k != "max_velocity"})
 
     (mismatch,) = round_trip_mismatches(dataclasses.replace(CODEC, from_vendor=drops_velocity))
-    assert "ServoSettings" in mismatch
+    assert "ServoConfig" in mismatch
 
 
 def test_the_standard_model_check_says_no_to_a_twin_on_a_private_model():

@@ -117,6 +117,18 @@
           "unit": "",
           "label": "frame rate",
           "type": "float"
+         },
+         {
+          "path": "color_enabled",
+          "unit": "",
+          "label": "color enabled",
+          "type": "bool"
+         },
+         {
+          "path": "depth_enabled",
+          "unit": "",
+          "label": "depth enabled",
+          "type": "bool"
          }
         ],
         "generated": true
@@ -259,6 +271,18 @@
           "unit": "",
           "label": "frame rate",
           "type": "float"
+         },
+         {
+          "path": "color_enabled",
+          "unit": "",
+          "label": "color enabled",
+          "type": "bool"
+         },
+         {
+          "path": "depth_enabled",
+          "unit": "",
+          "label": "depth enabled",
+          "type": "bool"
          }
         ],
         "generated": true
@@ -414,6 +438,18 @@
           "unit": "",
           "label": "frame rate",
           "type": "float"
+         },
+         {
+          "path": "color_enabled",
+          "unit": "",
+          "label": "color enabled",
+          "type": "bool"
+         },
+         {
+          "path": "depth_enabled",
+          "unit": "",
+          "label": "depth enabled",
+          "type": "bool"
          }
         ],
         "generated": true
