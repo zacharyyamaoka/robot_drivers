@@ -6,9 +6,9 @@ alike. The depth lives in docs/ (single source of truth); the docs home includes
 below verbatim (pymdownx.snippets), so they are written once. Headings are the package standard: keep them. -->
 
 <!-- --8<-- [start:overview] -->
-**a driver (any part type) in → the same outside contract and the same D0–D4 acceptance ladder out**
+**a driver (any part type) in → the same outside contract and the same D0–D3 acceptance ladder out (ending at the protocol)**
 
-The OUTSIDE of every robot part: one protocol per part type (servo, camera, gripper, conveyor, encoder, compute, can bus), the stock generic driver behind each, and the shared driver acceptance ladder (D0 vendor-only to D4 RobotDx). Anything that implements a protocol is tested by the same rulers. The physics models and the inner contracts they answer stay in robot_models.
+The OUTSIDE of every robot part: one protocol per part type (servo, camera, gripper, conveyor, encoder, compute, can bus), the stock generic driver behind each, and the shared driver acceptance ladder (D0 vendor-only to D3 protocol: the ladder ends at the protocol; the like_keras component and RobotDx are robot_components' component ladder, C0–C2). Anything that implements a protocol is tested by the same rulers. The physics models and the inner contracts they answer stay in robot_models.
 
 📖 **[Docs](https://zacharyyamaoka.github.io/robot_drivers/)** · [Gallery](https://zacharyyamaoka.github.io/robot_drivers/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_drivers/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_drivers/peps/)
 <!-- --8<-- [end:overview] -->
@@ -58,7 +58,8 @@ class TestMoteusRulers(DriverRulers):
 - The stock generic driver per type (`GenericFOCDriver`, the `FocDriver` type's textbook implementation (docs/peps/0004), and `GenericCamera`) and the `Ideal*` parts (that driver over the M0
   models), the `HardwareInterface*` adapters.
 - The acceptance rulers every driver inherits: `conformance` (one suite per type), `DriverRulers` + `DriverSpec`, the
-  D0–D4 `ladder`, and `component` (any driver inside its type's like_keras component, D3).
+  D0–D3 `ladder` (D3: `check_protocol`, the driver against its part type's `robot_components.driver_protocols`
+  Protocol, loaded without like_keras). `component` is a deprecated shim over `robot_components.component`.
 
 **Out of scope, and where to look instead:**
 
@@ -102,7 +103,7 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 |---|---|---|
 | [robot-models-lib](https://github.com/zacharyyamaoka/robot_models) | ours | the contract vocabulary, the inner contracts and the models a twin runs on |
 | [robot-msgs](https://github.com/zacharyyamaoka/robot_msgs) | ours | every message a driver reads, is commanded with and is configured with |
-| robot-components | ours | the like_keras component each driver goes inside (D3; optional extra `component`) |
+| robot-components | ours | the Protocol each driver satisfies (D3, driver_protocols.py loaded by path, no like_keras); the deprecated component shim (optional extra `component`) |
 <!-- /package-graph:built-on -->
 <!-- --8<-- [end:built-on] -->
 

@@ -1,4 +1,4 @@
-"""The driver success ladder, D0-D4, in one place: what each level means, its oracle, and the ruler that judges it.
+"""The driver success ladder, D0-D3, in one place: what each level means, its oracle, and the ruler that judges it.
 
     from robot_drivers.ladder import LEVELS, standard_messages
     from robot_drivers import SERVO
@@ -13,8 +13,13 @@
 | D1 | our driver: robot_msgs <-> vendor types and back, the type's standard message set | the round trip | `test_d1_*` over `DriverSpec.messages` |
 | D2 | firmware twin: a recorded real session replays with every accept / reject / clamp identical (physics not compared) | the device's recorded replies | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
 | D2-twin | the twin runs on the STANDARD robot_models model of its part type, through the inner contract | robot_models' inner contract + conformance | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
-| D3 | a like_keras component: the driver inside robot_components' component of its type | the component's own ports | `test_d3_like_keras_component` (`robot_components.component`; `robot_drivers.component` is its deprecated shim) |
-| D4 | RobotDx: plug it in and every tab fills (State, Config, Log, Utilities, Command), device comms via like_keras | io-diagnostics' component subscriber | `test_d4_robotdx` (skipped only where io-diagnostics is not on the machine) |
+| D3 | protocol: the driver satisfies its part type's Protocol (robot_components.driver_protocols), every call answering with the contract's types | the Protocol + the contract | `test_d3_protocol` (`check_protocol`) |
+
+The ladder ENDS at the Protocol (Zach, 2026-12-11): "the driver run kind of ends once you wrap it with the driver
+protocol ... The driver shouldn't really depend on the component stuff ... it's not really up for the driver to have to
+focus on getting the components to show up in robot.dx either then. That is part of this job ... more Unix philosophy".
+The old D3 (the driver inside its like_keras component) and D4 (RobotDx fills every tab) are robot_components' component
+ladder now, C0 wraps / C1 ports / C2 RobotDx (`robot_components.ladder`), judged per component type there.
 
 WHY one module (Zach, 2026-12-10): "we just make different protocols for the drivers and the acceptance tests for each
 of them ... anything that implements the protocol we can test it via the same thing!" The levels were a table copied
@@ -24,13 +29,18 @@ into every driver README; here they are code, and `DriverRulers` runs every leve
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import numpy as np
 
 from robot_msgs.sensor import CameraInfo
+from robot_msgs.std.diagnostic_record import MODES
 
 from robot_models.interfaces.core import Contract, same_value
 
@@ -59,15 +69,67 @@ LEVELS: tuple[Level, ...] = (
           "the device's recorded replies; robot_models' inner contract",
           "test_twin_conformance, test_recorded_sessions_replay_identically, test_the_twin_runs_on_the_standard_model, "
           "test_inner_model_conformance", off_device=True),
-    Level("D3", "like_keras component", "the driver inside its type's robot_components component, on the standard "
-          "robot ports", "the component's ports", "test_d3_like_keras_component", off_device=True),
-    # WHY off_device now (2026-12-11): RobotDx reaches a part only through its like_keras component (Zach: "from now on robotdx
-    # should only communicate to component via like keras component"), so D4 runs RobotDx's own subscriber on the twin's component.
-    Level("D4", "RobotDx", "plug it in and every tab fills (State, Config, Log, Utilities, Command); device comms go "
-          "through like_keras", "io-diagnostics' component subscriber over the component's exposed ports",
-          "test_d4_robotdx", off_device=True),
+    # WHY the last rung (Zach, 2026-12-11: "all the drivers need to do now is ... make sure they work alone, make sure
+    # they can twin each other, and ... work through the protocol"): the component rungs are robot_components' C0-C2.
+    Level("D3", "protocol", "the driver satisfies its part type's Protocol (robot_components.driver_protocols): every "
+          "call and attribute, each call answering with the contract's types", "the Protocol + the contract",
+          "test_d3_protocol", off_device=True),
 )
 LEVEL = {level.key: level for level in LEVELS}
+
+
+_PROTOCOLS_HINT = ("D3 checks the driver against robot_components.driver_protocols: install robot-components "
+                   "(pip install 'robot-drivers[component]')")
+
+
+def driver_protocols() -> ModuleType:
+    """robot_components.driver_protocols WITHOUT importing robot_components (whose package imports like_keras): the
+    already-imported module when there is one, else the file loaded by path under a private name.
+
+    WHY by path (2026-12-11): the driver ladder is plain Python and never imports like_keras; driver_protocols.py is
+    stdlib + robot_msgs only (robot_components' tests/test_import_direction.py holds it there), so loading that one file is
+    the lightest way to judge a driver against the one Protocol definition, with no second copy of it here."""
+    loaded = sys.modules.get("robot_components.driver_protocols")
+    if loaded is not None:
+        return loaded
+    private = sys.modules.get("_robot_drivers_driver_protocols")
+    if private is not None:
+        return private
+    spec = importlib.util.find_spec("robot_components")  # locates the package; runs none of it
+    if spec is None or not spec.submodule_search_locations:
+        raise ImportError(_PROTOCOLS_HINT)
+    path = Path(next(iter(spec.submodule_search_locations))) / "driver_protocols.py"
+    if not path.is_file():
+        raise ImportError(f"{_PROTOCOLS_HINT}: {path} is missing")
+    file_spec = importlib.util.spec_from_file_location("_robot_drivers_driver_protocols", path)
+    module = importlib.util.module_from_spec(file_spec)
+    sys.modules[file_spec.name] = module
+    file_spec.loader.exec_module(module)
+    return module
+
+
+def check_protocol(driver: Any, contract: Contract) -> None:
+    """D3: `driver` satisfies its part type's Protocol (robot_components.driver_protocols.protocol_for(contract.key)):
+    every call and attribute, and `status()`, `settings()`, `read()`, `utilities()` answer with the contract's types.
+    Raises AssertionError naming what is wrong. How the calls BEHAVE (configure accepts and refuses, a command moves it,
+    the utilities run) is D2's conformance suite, already run on the same twin; this rung is the shape a component
+    relies on."""
+    protocols = driver_protocols()
+    protocol = protocols.protocol_for(contract.key)
+    who = f"{type(driver).__name__} (a {contract.key!r} driver)"
+    missing = protocols.missing_calls(driver, protocol)
+    assert not missing, f"{who}: lacks {list(missing)} of {protocol.__name__}"
+    status = driver.status()
+    assert status in MODES, f"{who}: status() is {status!r}, not one of {MODES}"
+    settings = driver.settings()
+    assert isinstance(settings, contract.settings_type), (
+        f"{who}: settings() is a {type(settings).__name__}, not {contract.settings_type.__name__}")
+    value = driver.read()
+    assert isinstance(value, contract.read_type), (
+        f"{who}: read() is a {type(value).__name__}, not {contract.read_type.__name__}")
+    names = {utility.name for utility in driver.utilities()}
+    lacking = [name for name in contract.utilities if name not in names]
+    assert not lacking, f"{who}: utilities() lacks {lacking} of the {contract.key} contract's {list(contract.utilities)}"
 
 
 def standard_messages(contract: Contract) -> tuple[type, ...]:
@@ -169,5 +231,5 @@ def model_is_standard(part: Any) -> str | None:
     return None
 
 
-__all__ = ["LEVEL", "LEVELS", "Level", "MessageCodec", "lossy", "missing_messages", "model_is_standard",
+__all__ = ["LEVEL", "LEVELS", "Level", "MessageCodec", "check_protocol", "driver_protocols", "lossy", "missing_messages", "model_is_standard",
            "round_trip_mismatches", "same_message", "standard_messages"]

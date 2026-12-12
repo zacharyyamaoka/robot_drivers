@@ -33,9 +33,10 @@ SAMPLES = (ServoState(name=("hinge",), position=np.array([0.1]), velocity=np.arr
 CODEC = MessageCodec(SAMPLES, as_vendor, from_vendor)
 
 
-def test_the_levels_are_d0_to_d4_in_order():
-    assert [level.key for level in LEVELS] == ["D0", "D1", "D2", "D3", "D4"]
-    assert [level.key for level in LEVELS if not level.off_device] == ["D0"]  # D4 runs RobotDx's subscriber off the device (2026-12-11)
+def test_the_levels_are_d0_to_d3_in_order():
+    # WHY D3 is the last (2026-12-11): the driver ladder ends at the Protocol; the component rungs are robot_components'
+    assert [level.key for level in LEVELS] == ["D0", "D1", "D2", "D3"]
+    assert [level.key for level in LEVELS if not level.off_device] == ["D0"]
 
 
 def test_a_servo_converts_its_state_command_and_settings():
@@ -69,7 +70,7 @@ def test_the_standard_model_check_says_no_to_a_twin_on_a_private_model():
     assert "not a robot_models part" in model_is_standard(PrivatePhysics())
 
 
-def test_d3_every_twin_goes_inside_its_component():
+def test_the_deprecated_shim_still_puts_every_twin_inside_its_component():
     servo = component(IdealServo("hinge"))
     assert type(servo).__name__ == COMPONENT_CLASS["servo"]
     camera = component(IdealCamera("front", "rgbd"))
@@ -78,7 +79,7 @@ def test_d3_every_twin_goes_inside_its_component():
     assert contract_of(IdealCamera("front", "rgb")).key == "camera/rgb"
 
 
-def test_d3_a_driver_that_publishes_nothing_fails():
+def test_the_shim_check_component_fails_a_driver_that_publishes_nothing():
     class Mute(IdealServo):
         def read(self):
             return None

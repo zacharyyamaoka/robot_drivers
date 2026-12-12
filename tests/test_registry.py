@@ -16,7 +16,8 @@ def test_ruler_names_map_to_their_rungs():
     assert rung_of("test_the_twin_runs_on_the_standard_model", DRIVER) == "D2-inner"
     assert rung_of("test_inner_model_conformance[read]", DRIVER) == "D2-inner"
     assert rung_of("test_d1_messages_round_trip", DRIVER) == "D1"
-    assert rung_of("test_d3_like_keras_component", DRIVER) == "D3"
+    assert rung_of("test_d3_protocol", DRIVER) == "D3"
+    assert rung_of("test_d4_robotdx", DRIVER) is None  # the component rungs left the driver ladder (2026-12-11)
     assert rung_of("test_something_else", DRIVER) is None
 
 
@@ -24,19 +25,17 @@ def test_a_cell_is_pass_fail_skip_or_not_declared():
     cells = cells_of([("test_twin_conformance[read]", "passed", ""),
                       ("test_twin_conformance[identify]", "skipped", "n/a: no identify"),
                       ("test_d1_messages_round_trip", "skipped", "no D1 codec declared yet"),
-                      ("test_d3_like_keras_component", "failed", "no current_state"),
+                      ("test_d3_protocol", "failed", "lacks ['command'] of ServoDriver"),
                       ("test_d0_vendor_only", "skipped", "D0 needs the device")], DRIVER)
     assert cells["D2"].status == "pass" and cells["D2"].reasons == []  # an n/a check is not a reason to skip the rung
     assert (cells["D1"].status, cells["D1"].reasons) == ("skip", ["no D1 codec declared yet"])
     assert cells["D3"].status == "fail"
-    assert cells["D4"].status == "not declared"
+    assert cells["D2-inner"].status == "not declared"
 
 
 def test_hardware_off_reads_as_skip_never_pass():
-    cells = cells_of([("test_d0_vendor_only", "skipped", "D0 needs the device"),
-                      ("test_d4_robotdx", "skipped", "runs in io-diagnostics' host")], DRIVER, hardware_off="until 2026-12-11")
+    cells = cells_of([("test_d0_vendor_only", "skipped", "D0 needs the device")], DRIVER, hardware_off="until 2026-12-11")
     assert (cells["D0"].status, cells["D0"].reasons) == ("skip", ["hardware off (until 2026-12-11)"])
-    assert (cells["D4"].status, cells["D4"].reasons) == ("skip", ["hardware off (until 2026-12-11)"])
 
 
 def test_a_failure_beside_a_pass_fails_the_rung():

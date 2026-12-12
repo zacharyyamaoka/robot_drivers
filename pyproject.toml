@@ -1,7 +1,7 @@
 [project]
 name = "robot-drivers"
 version = "0.1.0"
-description = "a driver (any part type) in → the same outside contract and the same D0–D4 acceptance ladder out"
+description = "a driver (any part type) in → the same outside contract and the same D0–D3 acceptance ladder out (ending at the protocol)"
 readme = "README.md"  # WHY not ../README.md: hatchling refuses a readme outside the project; this one points up
 license = "MIT"
 authors = [{name = "Zach Yamaoka"}]

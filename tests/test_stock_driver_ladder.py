@@ -1,9 +1,8 @@
 """The stock drivers' own ladder rows (robot-driver.toml): the generic and the ideal servo and camera under DriverRulers,
 each over the standard robot_models model of its type. The registry runs this file.
 
-D1 does not apply to any of them (``DriverSpec.software_only``): they have no vendor types to convert. D4 reads each
-camera over like_keras' wire, which carries an Image in its own dtype and shape since like_keras CONTRACT §15 A76
-(before, a strict xfail stood here for the float64 decode)."""
+D1 does not apply to any of them (``DriverSpec.software_only``): they have no vendor types to convert. D3 is the Protocol
+(the last driver rung, 2026-12-11); the component and RobotDx rungs run in robot_components (C0-C2)."""
 
 from __future__ import annotations
 

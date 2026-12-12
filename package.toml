@@ -3,7 +3,7 @@
 # reads these; "Used by" is never written here, it is the reverse of other packages' built_on.
 schema = "package/1"
 name = "robot-drivers"
-one_line = "a driver (any part type) in → the same outside contract and the same D0–D4 acceptance ladder out"
+one_line = "a driver (any part type) in → the same outside contract and the same D0–D3 acceptance ladder out (ending at the protocol)"
 languages = ["python"]
 
 [links]
@@ -33,4 +33,4 @@ for = "every message a driver reads, is commanded with and is configured with"
 [[built_on]]
 name = "robot-components"
 kind = "ours"
-for = "the like_keras component each driver goes inside (D3; optional extra `component`)"
+for = "the Protocol each driver satisfies (D3, driver_protocols.py loaded by path, no like_keras); the deprecated component shim (optional extra `component`)"

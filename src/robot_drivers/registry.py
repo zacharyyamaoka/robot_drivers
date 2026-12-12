@@ -73,11 +73,13 @@ from pathlib import Path
 from robot_drivers import devices
 from robot_drivers.devices import Match, Utility
 
-RUNGS = ("D-plug", "D0", "D1", "D2", "D2-inner", "D3", "D4")
+# WHY no D4 and D3 = protocol (Zach, 2026-12-11: "the driver run kind of ends once you wrap it with the driver
+# protocol"): the component rungs (like_keras component, RobotDx) are robot_components' C0-C2 now (robot_components.ladder).
+RUNGS = ("D-plug", "D0", "D1", "D2", "D2-inner", "D3")
 RUNG_TITLES = {"D-plug": "claims its device when plugged", "D0": "vendor only", "D1": "our driver (msgs round trip)", "D2": "firmware twin (replay)",
-               "D2-inner": "twin on the standard model", "D3": "like_keras component", "D4": "RobotDx"}
-HARDWARE_RUNGS = ("D0", "D4")
-"""Rungs whose ruler needs the real rig (the device itself, or RobotDx's host on it)."""
+               "D2-inner": "twin on the standard model", "D3": "protocol"}
+HARDWARE_RUNGS = ("D0",)
+"""Rungs whose ruler needs the real rig (the device itself)."""
 ROOT = Path(__file__).resolve().parents[2]
 LEDGER = ROOT / "docs" / "registry" / "ledger.json"
 DECLARATION = "robot-driver.toml"
@@ -100,7 +102,6 @@ _BY_NAME = (
     (re.compile(r"^test_(inner_model_conformance|an_inner_model_that_ignores_commands|the_twin_runs_on_the_standard_model)"),
      "D2-inner"),
     (re.compile(r"^test_d3_"), "D3"),
-    (re.compile(r"^test_d4_"), "D4"),
 )
 
 

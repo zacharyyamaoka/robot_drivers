@@ -96,7 +96,7 @@ def test_a_good_rgbd_camera_twin_passes_every_ruler(tmp_path):
     assert outcomes["TestIdealCameraRulers::test_twin_conformance[read]"] == "passed"
     assert outcomes["TestIdealCameraRulers::test_twin_conformance[command]"] == "skipped"  # a sensor takes none
     assert outcomes["TestIdealCameraRulers::test_a_twin_that_ignores_commands_fails_conformance"] == "passed"
-    # WHY no failure at all (2026-12-11): D4 failed here until like_keras' wire kept an Image's dtype and shape (its CONTRACT
+    # WHY no failure at all (2026-12-11): the old D4 (now robot_components' C2) failed here until like_keras' wire kept an Image's dtype and shape (its CONTRACT
     # §15 A76) and RobotDx joined an RGBD component's depth port back into the frame the page reads.
     failed = {name for name, outcome in outcomes.items() if outcome == "failed"}
     assert not failed, outcomes

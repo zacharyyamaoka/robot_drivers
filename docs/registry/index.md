@@ -27,5 +27,8 @@ Regenerate: `robot-drivers status --run` (the [CLI](../how-to/registry-cli.md));
 | D1 | robot_msgs <-> vendor types and back, the type's standard messages | `test_d1_*` over `DriverSpec.messages` |
 | D2 | the firmware twin replays recorded real sessions identically | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
 | D2-inner | the twin runs on the standard robot_models model of its type | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
-| D3 | the driver inside its like_keras component | `test_d3_like_keras_component` |
-| D4 | RobotDx: every tab fills | io-diagnostics' component subscriber over the twin's like_keras ports (`test_d4_robotdx`) |
+| D3 | protocol: the driver satisfies its part type's Protocol (`robot_components.driver_protocols`), every call answering with the contract's types | `test_d3_protocol` (`ladder.check_protocol`) |
+
+The ladder ends at the protocol (2026-12-11). The driver inside its like_keras component and RobotDx filling every tab
+are robot_components' component ladder (C0 wraps, C1 ports, C2 RobotDx; `robot_components.ladder`), run per component
+type there. The ledger's older rows still carry D4 columns until the next `robot-drivers status`.

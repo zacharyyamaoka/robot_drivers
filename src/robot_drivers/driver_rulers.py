@@ -21,10 +21,11 @@ pytest then collects, for that driver:
   spec declares ``inner``; skipped otherwise;
 - the D-ladder (``robot_drivers.ladder``): ``test_the_twin_runs_on_the_standard_model`` (every driver has a twin backend
   on its part type's standard robot_models model: no ``inner`` for a servo or a camera is a FAIL), ``test_d1_*`` (the
-  message round trip, when the spec declares ``messages``), ``test_d3_like_keras_component`` (the twin inside its
-  type's like_keras component, ``robot_drivers.component``), ``test_d4_robotdx`` (RobotDx's component subscriber reads that
-  component through its exposed like_keras ports and every field of the type's page fills), and D0, which runs the driver's
+  message round trip, when the spec declares ``messages``), ``test_d3_protocol`` (the twin satisfies its part type's
+  Protocol, ``robot_drivers.ladder.check_protocol``: the last driver rung), and D0, which runs the driver's
   examples/00_vendor_only.py on its plugged devices only when ROBOT_DRIVERS_HARDWARE=1 (``robot_drivers.vendor_only``).
+  The component rungs (the twin inside its like_keras component, RobotDx filling every tab) are robot_components'
+  C0-C2 (``robot_components.ladder.ComponentRulers``) since 2026-12-11: the driver ladder ends at the Protocol.
 
 WHY a base class and not an auto-loaded plugin: nothing runs in a package that did not ask for it, and the driver's
 own file names its spec in one line. The oracle for the replay is the device's recorded replies, never the twin's code.
@@ -32,34 +33,14 @@ own file names its spec in one line. The oracle for the replay is the device's r
 
 from __future__ import annotations
 
-import importlib.util
-import os
 from pathlib import Path
-from types import ModuleType
 from typing import ClassVar
 
 import pytest
 
 from robot_drivers.conformance import NotApplicable, checks, run_case
 from robot_drivers.driver_spec import INNER_SEAMS, DriverSpec
-from robot_drivers.ladder import LEVEL, lossy, missing_messages, model_is_standard, round_trip_mismatches
-
-# RobotDx (io-diagnostics) on this machine: D4 runs its component subscriber, the one way RobotDx reaches a part.
-ROBOTDX_ROOT = Path(os.environ.get("ROBOTDX_ROOT", "/home/bam/io-diagnostics"))
-
-
-def robotdx_subscriber() -> ModuleType:
-    """io-diagnostics' plugins/component_subscriber.py, loaded by path (it is a script RobotDx runs, not a package to depend on);
-    a skip naming ROBOTDX_ROOT where RobotDx is not on this machine (CI)."""
-
-    script = ROBOTDX_ROOT / "plugins" / "component_subscriber.py"
-    if not script.is_file():
-        pytest.skip(f"D4 runs RobotDx's component subscriber: {script} is not on this machine (set ROBOTDX_ROOT)")
-    spec = importlib.util.spec_from_file_location("robotdx_component_subscriber", script)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
+from robot_drivers.ladder import LEVEL, check_protocol, lossy, missing_messages, model_is_standard, round_trip_mismatches
 
 # The checks that act on a part: a twin that ignores its commands must fail at least one of them.
 ACTING_CHECKS = frozenset({"command", "configure", "configure_refuses", "reset", "identify"})
@@ -168,37 +149,14 @@ class DriverRulers:
     def test_d1_a_lossy_codec_fails(self):
         assert round_trip_mismatches(lossy(self._codec())), "a codec that loses every field passed: the round trip cannot say no"
 
-    def test_d3_like_keras_component(self):
-        pytest.importorskip("robot_components", reason="D3 needs robot_components: pip install 'robot-drivers[component]'")
-        from robot_drivers.component import check_component  # noqa: PLC0415
-
-        check_component(self.spec.twin(), self.spec.contract)
-
-    def test_d4_robotdx(self):
-        # WHY RobotDx's own subscriber and no copy of it here (Zach, 2026-12-11: "from now on robotdx should only communicate to
-        # component via like keras component"): D4 is judged by the code RobotDx runs, reading the twin's component through its
-        # exposed like_keras ports only, and every field the type's page names must fill.
-        pytest.importorskip("robot_components", reason="D4 reads the driver through its like_keras component (robot_drivers[component])")
-        subscriber = robotdx_subscriber()
-        from robot_drivers.component import COMPONENT_CLASS, component  # noqa: PLC0415
-
-        contract = self.spec.contract
-        assert contract.key in COMPONENT_CLASS, (
-            f"{self.spec.name}: robot_components has no component for {contract.key!r}, so RobotDx has no way to it "
-            "(it talks to a part only through its like_keras component): add one, then name it in robot_drivers.component")
-        got, missing, address = subscriber.read_component(component(self.spec.twin(), contract), name="d4")
-        assert not missing, f"{self.spec.name}: ports RobotDx subscribed to sent nothing: {missing}"
-        lines = subscriber.records_for("part", self.spec.name, contract.key, got, missing, source="d4", period_s=1.0, address=address)
-        statuses = [line for line in lines if line["record"] == "status"]
-        assert [line["level"] for line in statuses] == ["ok"], f"{self.spec.name}: the component's diagnostics: {statuses}"
-        readings = [line for line in lines if line["record"] == "reading"]
-        assert len(readings) == 1 and readings[0]["page"] == contract.key, lines
-        page = subscriber.page_json(contract)
-        assert page is not None, f"{contract.key} has no page: RobotDx has nothing to fill"
-        empty = subscriber.empty_fields(page, readings[0], subscriber.optional_fields(contract))
-        assert not empty, f"{self.spec.name}: RobotDx's {contract.key} page leaves these empty: {empty}"
-        # the fill check can say no: the same reading with its state gone fails it
-        assert subscriber.empty_fields(page, {**readings[0], "value": {}}), "an empty state filled the page: D4 cannot say no"
+    def test_d3_protocol(self):
+        # WHY the last rung (Zach, 2026-12-11: "the driver run kind of ends once you wrap it with the driver protocol ...
+        # The driver shouldn't really depend on the component stuff"): no like_keras here; robot_components' C0-C2 judge
+        # the component and RobotDx.
+        try:
+            check_protocol(self.spec.twin(), self.spec.contract)
+        except ImportError as missing:
+            pytest.skip(str(missing))
 
     def _codec(self):
         if getattr(self.spec, "software_only", None):
