@@ -3,18 +3,18 @@ type: decision
 id: "0006"
 title: "The Component Launcher is robot_drivers' registry driving udev and systemd, and a driver provides one owner builder"
 package: robot-drivers
-status: accepted
+status: superseded
 date: 2026-12-11
 decided_by: Claude (Opus 5.5), on Zach's ask
 supersedes:
-superseded_by:
+superseded_by: "like_keras CONTRACT §15 A79 (lk run / start / stop / status)"
 related: ["[[0007-robotdx-may-call-robot-drivers-launch-on-a]]", "[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/io-monitor/0012-robotdx-reaches-a-part-only-through-its-like|io-monitor 0012]]", "[[Decisions/io-monitor/0013-a-developer-view-of-the-driver-registry-and|io-monitor 0013]]", "[[C - Device Ownership and Attach-or-Launch (Hotplug to Owner Process)]]"]
 tags: [decision]
 ---
 
 # 0006 · The Component Launcher: the driver registry drives udev and systemd; a driver provides one owner builder
 
-- **Status:** accepted, 2026-12-11, by Claude on Zach's ask (his goal: plug in an fdcanusb, a RealSense or an OBSBOT
+- **Status:** superseded 2026-12-11 by like_keras CONTRACT A79 (amendment at the end); was accepted, 2026-12-11, by Claude on Zach's ask (his goal: plug in an fdcanusb, a RealSense or an OBSBOT
   and it comes up). Built the same day; what the build changed is in **Amendments** at the end, never silently above.
 - **Numbered 0006, not 0005:** the registry lane (`registry-v2`, acceptance tests `1d694b9`, not landed) is writing this
   repo's next record, so this one skips a number rather than collide with it.
@@ -500,3 +500,40 @@ right at the end". `part_deployment` now builds the one-component Deployment fro
 contract=CONTRACTS[part_type])` (lazy import, as like_keras is), not `robot_drivers.component`; the runner probe's
 `PART_IMPORTS` checks `robot_components` accordingly. Same component class for every part type (robot_components'
 `tests/test_registry.py`). Undo: `git revert` this commit.
+
+### 2026-12-11 · Superseded: start / stop / status are like_keras CLI verbs (`lk run / start / stop / status`); no transfer, no auto-start
+
+Zach, the same day, after living with it: *"the happy path is just in dev no system running I just plug it in and I want
+to see whats going on, then you can kill it or once deployed then you just attach to what is running. This transfer of
+ownership feels very fragile... So like in v1 we don't have any transfer of ownership. I almost just imagine like you
+have a button in robotdx to start/stop component... like robot dx is a debugging thing it shouldn't take precedence
+really"*; then *"I feel these should actually just be like Keras CLI commands ... This kind of mirrors ROS... let's
+please migrate this over to like Keras CLI"*; and *"this is something that like Keras is going to deal with completely.
+We don't really have to think about it. To launch it, all we'll have to do is do like the like Keras CLI command to just
+like start, stop, run, or whatever. And then we can just like attach to it"*.
+
+**What changed.** The lifecycle moved to like_keras (CONTRACT §15 A79): `lk run / start / stop / status` start a
+deployment by name as a stock systemd transient user unit, refuse a running name, and stop whoever holds it. A77's
+replace, owner queue and `EXIT_REPLACED` are gone (this launcher was their only user). robot_drivers keeps only what
+is about devices and drivers:
+
+- `robot_drivers.launcher:target`, registered on like_keras' entry point group `like_keras.targets`: a device key, port
+  path or /dev node -> the ONE deployed driver that strongly claims it -> a like_keras Target (the name; `build()`
+  composes the runner stack and calls `owner =` or wraps `part =`; the processes holding its nodes without the name;
+  robot_drivers' interpreter). Device resolution, `claims_for` / `declarations`, `compose` / `probe_runner` /
+  `verify_deployment` and `robot-drivers deploy` are unchanged.
+- `robot-drivers install-rules`: udev rules for node **permissions only** (plugdev 0660 on usb / tty / video4linux, a
+  tty kept from ModemManager), staged and `udevadm verify`-ed, plus the sudo line. Nothing starts on plug-in.
+- Deleted: `plan()` and its replace logic, `robot-drivers launch / owners / owner`, `--replace` / queue / the marker file,
+  the `lk-owner@` / `lk-plug@` templates and `unit_files`, the SYSTEMD_USER_WANTS / TAG+="systemd" / /dev/lk alias
+  rules, `tools/launcher_lifecycle.py`. The toml key `owner =` stays for compatibility (follow-up: rename it to
+  `deployment =`; no driver is migrated this round).
+
+**Live migration (2026-12-11).** The four running `lk-owner@` units (fdcanusb 272813EF, D405, EMEET PIXY, OBSBOT) were
+stopped and started again with `lk start <device>`; then `~/.config/systemd/user/lk-plug@.service` and
+`lk-owner@.service` were removed and the user manager reloaded, so the installed udev rule's wanted unit no longer
+exists and plug-in starts nothing, without sudo. Installing the new permissions-only file is Zach's one sudo line
+(`robot-drivers install-rules` prints it).
+
+**Undo.** `git revert` this commit (and like_keras' A79 commit); `robot-drivers install-rules` on the reverted tree
+writes the templates again.

@@ -1,6 +1,5 @@
-# A fake driver for the Component Launcher's tests (docs/peps/0006): it claims two network-interface names that no
-# machine has, and its builders touch no device. tests/test_launcher.py and tools/launcher_lifecycle.py read it through
-# ROBOT_DRIVERS_ROOTS (the folder above this one).
+# A fake driver for the device resolver's tests (docs/peps/0006): it claims two network-interface names that no machine
+# has, and its builders touch no device. tests/test_launcher.py reads it through ROBOT_DRIVERS_ROOTS (the folder above).
 schema = "robot-driver/2"
 
 [[driver]]

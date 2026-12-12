@@ -91,9 +91,11 @@ uv run --project /home/bam/robot_drivers robot-drivers deploy --list
 
 Roll back by pinning an older commit through the same gate:
 `uv run --project /home/bam/robot_drivers robot-drivers deploy /home/bam/driver_moteus --sha <older sha>`.
-Running a dev checkout on purpose: `robot-drivers launch <device> --roots /home/bam` (development only).
+Start it, look at it, stop it: `lk start <device>`, `lk status <device>`, `lk stop <device>` (like_keras, run from
+`/home/bam/robot_drivers/.venv/bin/lk`). Running a dev checkout on purpose: `ROBOT_DRIVERS_ROOTS=/home/bam lk start
+<device>` (development only).
 
-A `usb:` match must say what the launcher runs: exactly one of `part = "pkg.mod:Callable"` (the driver; the default owner
+A `usb:` match must say what `lk start` runs: exactly one of `part = "pkg.mod:Callable"` (the driver; the default deployment
 wraps it, typed by `part_type` or the driver's only part type) or `owner = "pkg.mod:function"` (a whole like_keras
 Deployment, for a device with children such as the fdcanusb).
 

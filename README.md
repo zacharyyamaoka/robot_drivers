@@ -67,6 +67,9 @@ class TestMoteusRulers(DriverRulers):
 - The like_keras components themselves (`ServoComponent`, `CameraComponent`): robot_components.
 - A vendor's firmware twin and real backend: each `driver_<maker>` package.
 - The hardware interface of a whole cell (its shared world, bus and clock): the deployment, never a part.
+- Starting, stopping and watching a device's deployment: like_keras' CLI, `lk start | stop | status <device>`
+  (CONTRACT A79). robot_drivers only resolves the device to its deployed driver (`robot_drivers.launcher:target`, the
+  `like_keras.targets` entry point); `robot-drivers launch / owner / owners` are gone (docs/peps/0006, "superseded").
 <!-- --8<-- [end:scope] -->
 
 ## Docs
@@ -87,7 +90,7 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
 - [0007 · RobotDx may call robot-drivers launch on a user's press, and reads each contract's page and utilities from a generated contracts.json](docs/peps/0007-robotdx-may-call-robot-drivers-launch-on-a.md) — accepted, 2026-12-11
-- [0006 · The Component Launcher is robot_drivers' registry driving udev and systemd, and a driver provides one owner builder](docs/peps/0006-the-component-launcher-is-robot-drivers-registry-driving.md) — accepted, 2026-12-11
+- [0006 · The Component Launcher is robot_drivers' registry driving udev and systemd, and a driver provides one owner builder](docs/peps/0006-the-component-launcher-is-robot-drivers-registry-driving.md) — superseded, 2026-12-11
 - [0005 · A driver registers its devices as static [[driver.match]] entries in robot-driver.toml (schema 2), and robot-drivers check is the gate](docs/peps/0005-a-driver-registers-its-devices-as-static-driver.md) — accepted, 2026-12-11
 <!-- /package-graph:decisions -->
 

@@ -86,3 +86,12 @@ For the page and utilities of (a) and (b):
 - Evidence: `tests/test_catalog.py` (the committed file equals `build()`, every utility resolves, `page_json` equals
   driver_computer's copy for COMPUTE, the file ships in the wheel) and the schema-2 additions in
   `tests/test_device_registry.py`.
+
+## Amendments
+
+### 2026-12-11 · `robot-drivers launch` is gone: RobotDx calls `lk start / stop / status`
+
+The lifecycle moved to like_keras (CONTRACT §15 A79; [0006](0006-the-component-launcher-is-robot-drivers-registry-driving.md)
+amendment "superseded"). RobotDx runs `lk status --json`, `lk start <device>` and `lk stop <device>` as subprocesses
+(`/home/bam/robot_drivers/.venv/bin/lk`, the env where robot_drivers registers its device resolver); exit 0 done, 3 already
+running (attach to the address), 11 refused (the `why`). It still never imports driver code. Undo: `git revert` this commit.

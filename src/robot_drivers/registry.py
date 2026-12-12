@@ -7,8 +7,8 @@
     robot-drivers add <repo> --from-device 1-3   # read a plugged device (sysfs only), write its [[driver.match]]
     robot-drivers match [<device> ...]   # which driver claims each plugged device, and how strongly
     robot-drivers contracts --check      # the contract catalog (robot_drivers/contracts.json) equals the code; --write
-    robot-drivers launch <device>        # attach-or-start its owner (robot_drivers.launcher, docs/peps/0006); owners,
-                                         # owner <device>, install-rules: the launcher's other verbs
+    robot-drivers install-rules          # udev node permissions only (prints the sudo line); start / stop / status a
+                                         # device: `lk start|stop|status <device>` (like_keras, docs/peps/0006)
 
 Each driver declares itself in ITS OWN repo, in `robot-driver.toml` (schema `robot-driver/2`; `robot-driver/1` still
 loads and claims no device):
@@ -838,9 +838,9 @@ def main(argv: list[str] | None = None) -> int:
     contracts.add_argument("--path", type=Path, default=None, help=argparse.SUPPRESS)
     from robot_drivers import launcher  # noqa: PLC0415
 
-    launcher.add_commands(sub)  # PEP 0006: launch, owners, owner, install-rules
+    launcher.add_commands(sub)  # PEP 0006: install-rules, deploy (start / stop / status: `lk`, like_keras A79)
     args = parser.parse_args(argv)
-    if args.command in ("launch", "owners", "owner", "install-rules", "deploy"):
+    if args.command in ("install-rules", "deploy"):
         return launcher.run_command(args)
     if args.command == "contracts":
         from robot_drivers import catalog  # noqa: PLC0415

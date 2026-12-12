@@ -1,65 +1,48 @@
-"""The Component Launcher (docs/peps/0006): plan()'s table, the device's name, the generated udev rules and units, the
-gate's `part =` / `owner =` rule with a mutation per way to get it wrong, the default owner that never asks the part,
-and a real owner process for the fake driver (attach, already owned, replace with a queue). No device is opened: the
+"""A device as a like_keras target (docs/peps/0006, amendment "superseded"): robot_drivers resolves a device to what
+`lk run` builds (the like_keras resolver `robot_drivers.launcher:target`, entry point group `like_keras.targets`), and
+like_keras owns the lifecycle (`lk run / start / stop / status`, CONTRACT §15 A79). Here: which claims can run, the
+device's name, the gate's `part =` / `owner =` rule with a mutation per way to get it wrong, the default deployment that
+never asks the part, and real `lk run / start / stop / status` processes for the fake driver. No device is opened: the
 fake driver (tests/fixtures/fake_launcher_driver) claims network-interface names no machine has.
 
     uv run --project /home/bam/robot_drivers --group dev pytest /home/bam/robot_drivers/tests/test_launcher.py -q
-
-The systemd half (the real `systemctl --user start lk-owner@...`) is tools/launcher_lifecycle.py: it changes the
-user's service manager, so it is a script run on purpose, not a test.
 """
 
 from __future__ import annotations
 
+import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
 import textwrap
 import threading
 import time
+import tomllib
 from pathlib import Path
 
 import pytest
 
 from robot_drivers import devices, launcher, registry
-from robot_drivers.launcher import Claim, Seen, plan
+from robot_drivers.launcher import Claim, claim_problem
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 FAKE = FIXTURES / "fake_launcher_driver"
 NAME = "usb:0483:5740:272813EF"
 MOTEUS = Claim("driver_moteus", "driver_moteus_owner.launch:deployment", True)
+KEYS = {"device", "name", "state", "address", "pid", "unit", "started_by", "why"}
 
 
-# ----- plan(): PEP 0006's sketch, every row, plus the amendment's "nothing to run" ----------------------------------
-@pytest.mark.parametrize(("label", "claims", "seen", "replace", "action", "why"), [
-    ("first plug-in", [MOTEUS], Seen(), False, "start",
-     f"start driver_moteus_owner.launch:deployment as {NAME}"),
-    ("second plug-in event (race)", [MOTEUS], Seen(lock_holder="pid 812 lk-owner@"), False, "attach",
-     f"pid 812 lk-owner@ is starting; wait for {NAME} to answer"),
-    ("already owned", [MOTEUS], Seen(socket_answers=True, lock_holder="pid 812 lk-owner@"), False, "attach",
-     f"{NAME} already has an owner (pid 812 lk-owner@)"),
-    ("rig owns it", [MOTEUS], Seen(socket_answers=True, lock_holder="pid 4410 fivebar deployment"), False, "attach",
-     f"{NAME} already has an owner (pid 4410 fivebar deployment)"),
-    ("rig takes over", [MOTEUS], Seen(socket_answers=True, lock_holder="pid 812 lk-owner@"), True, "start",
-     "replace pid 812 lk-owner@: it releases, then the new owner takes the name"),
-    ("stray moteus_tool", [MOTEUS], Seen(tty_holders=("pid 3212 python3",)), False, "refuse",
-     "held without the lock by pid 3212 python3: no owner can open it safely"),
-    ("generic ST serial port", [Claim("driver_moteus", "x:y", False)], Seen(), False, "refuse",
-     "vid:pid-only claim: would open someone else's device"),
-    ("unclaimed", [], Seen(), False, "refuse", "no driver claims it (unclaimed device)"),
-    ("two drivers", [MOTEUS, Claim("driver_other", "a:b", True)], Seen(), False, "refuse",
-     "claimed by 2 drivers: ['driver_moteus', 'driver_other']"),
-    ("nothing to run", [Claim("driver_x", "", True)], Seen(), False, "refuse",
-     "driver_x declares no part = or owner = on this match: nothing to run"),
-    ("owner holding its own tty", [MOTEUS], Seen(socket_answers=True, lock_holder="pid 812 lk-owner@",
-                                                  tty_holders=("pid 812 python3",)), False, "attach",
-     f"{NAME} already has an owner (pid 812 lk-owner@)"),
+# ----- which claims can run (the refusals of the old plan() table) --------------------------------------------------
+@pytest.mark.parametrize(("label", "claims", "why"), [
+    ("one strong claim", [MOTEUS], None),
+    ("generic ST serial port", [Claim("driver_moteus", "x:y", False)], "vid:pid-only claim: would open someone else's device"),
+    ("unclaimed", [], "no driver claims it (unclaimed device)"),
+    ("two drivers", [MOTEUS, Claim("driver_other", "a:b", True)], "claimed by 2 drivers: ['driver_moteus', 'driver_other']"),
+    ("nothing to run", [Claim("driver_x", "", True)], "driver_x declares no part = or owner = on this match: nothing to run"),
 ])
-def test_plan_reads_as_the_peps_table(label, claims, seen, replace, action, why):
-    decided = plan(NAME, claims, seen, replace=replace)
-    assert (decided.action, decided.why) == (action, why), label
+def test_exactly_one_strong_claim_that_names_what_to_run(label, claims, why):
+    assert claim_problem(claims) == why, label
 
 
 # ----- the device's name --------------------------------------------------------------------------------------------
@@ -69,76 +52,26 @@ def test_the_name_drops_the_port_when_a_serial_names_the_device():
     assert launcher.device_name("usb:0483:5740:272813EF@1-7") == NAME  # moved to another port: the same name
     assert launcher.device_name("usb:0483:5740@1-3") == "usb:0483:5740@1-3"  # no serial: the port is its identity
     assert launcher.device_name("net:lkfake0") == "net:lkfake0"
-    with pytest.raises(launcher.Refused, match="cannot be an owner name"):
+    with pytest.raises(launcher.Refused, match="cannot be a like_keras name"):
         launcher.device_name("tty:/dev/ttyACM0")
 
 
-@pytest.mark.skipif(shutil.which("systemd-escape") is None, reason="no systemd-escape on this machine")
-@pytest.mark.parametrize("name", [NAME, "net:lkfake0", "usb:1209:2323:ab-c.d"])  # no-serial names: test_udev_rules.py
-def test_the_unit_instance_is_systemd_escape(name):
-    stock = subprocess.run(["systemd-escape", name], capture_output=True, text=True, check=True).stdout.strip()
-    assert launcher.unit_instance(name) == stock
-    assert launcher.unit_of(NAME) == f"lk-owner@{NAME}.service"
+# ----- the like_keras resolver --------------------------------------------------------------------------------------
+def test_the_resolver_is_registered_on_like_keras_targets():
+    project = tomllib.loads((Path(__file__).resolve().parents[1] / "pyproject.toml").read_text())
+    assert project["project"]["entry-points"]["like_keras.targets"] == {"robot_drivers": "robot_drivers.launcher:target"}
 
 
-# ----- generated rules and units -------------------------------------------------------------------------------------
-def test_udev_rules_come_from_the_registry_matches_that_run_something():
-    declarations = [registry.Declaration(
-        repo=Path("/x/driver_moteus"), name="driver_moteus", part_types=("servo", "can_bus"), rulers="t.py",
-        matches=(devices.Match("usb:0483:5740", product="fdcanusb", owner="driver_moteus_owner.launch:deployment"),
-                 devices.Match("usb:1209:2323", manufacturer="mjbots", product="fdcanusb", owner="m:o"),
-                 devices.Match("usb:8086:0b07", product="RealSense"),  # runs nothing: no rule
-                 devices.Match("can:pi3hat:1", owner="m:o")))]  # no plug event: no rule
-    text = launcher.udev_rules(declarations)
-    rules = [line for line in text.splitlines() if line.startswith("ACTION==") and 'ATTR{serial}=="?*"' in line]
-    assert len(rules) == 2, text
-    assert rules[0] == (
-        'ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0483", ATTR{idProduct}=="5740", '
-        'ATTR{product}=="*[fF][dD][cC][aA][nN][uU][sS][bB]*", ATTR{serial}=="?*", TAG+="systemd", '
-        'ENV{SYSTEMD_ALIAS}+="/dev/lk/usb:0483:5740:$attr{serial}", '
-        'ENV{SYSTEMD_USER_WANTS}+="lk-plug@usb:0483:5740:$attr{serial}.service"')
-    assert 'ATTR{manufacturer}=="*[mM][jJ][bB][oO][tT][sS]*"' in rules[1]
-
-
-@pytest.mark.skipif(shutil.which("udevadm") is None, reason="no udevadm")
-def test_the_generated_rules_parse_as_udev_rules(tmp_path):
-    declarations = [registry.Declaration(repo=Path("/x"), name="d", part_types=("servo",), rulers="t.py",
-                                         matches=(devices.Match("usb:0483:5740", product="fdcanusb", owner="m:o"),))]
-    path = tmp_path / launcher.UDEV_FILE
-    path.write_text(launcher.udev_rules(declarations))
-    done = subprocess.run(["udevadm", "verify", str(path)], capture_output=True, text=True)
-    if "Unknown command" in done.stderr or "invalid option" in done.stderr:
-        pytest.skip("udevadm verify needs systemd 254+")
-    assert done.returncode == 0, done.stdout + done.stderr
-
-
-@pytest.mark.skipif(shutil.which("systemd-analyze") is None, reason="no systemd-analyze")
-def test_the_unit_templates_verify(tmp_path):
-    # WHY instance "verify", not a device name: systemd-analyze verify reads a ':' in a file name as a path separator
-    # ("Couldn't process aliases"); systemctl itself takes usb:0483:... instances (tools/launcher_lifecycle.py runs one)
-    instances = []
-    for file_name, text in launcher.unit_files(sys.executable).items():
-        instance = tmp_path / file_name.replace("@.", "@verify.")
-        instance.write_text(text)
-        instances.append(str(instance))
-    done = subprocess.run(["systemd-analyze", "--user", "verify", *instances], capture_output=True, text=True)
-    assert done.returncode == 0 and not done.stdout.strip() and not done.stderr.strip(), done.stdout + done.stderr
-    owner = launcher.unit_files(sys.executable)["lk-owner@.service"]
-    for line in ("Type=notify", "Restart=on-failure", "SuccessExitStatus=10", "RestartPreventExitStatus=10 11",
-                 f"ExecStart={sys.executable} -m robot_drivers.launcher owner %I"):
-        assert line in owner.splitlines()
-    plug = launcher.unit_files(sys.executable)["lk-plug@.service"]
-    for line in ("BindsTo=dev-lk-%i.device", "Wants=lk-owner@%i.service", "PropagatesStopTo=lk-owner@%i.service"):
-        assert line in plug.splitlines()
-
-
-def test_install_rules_writes_units_and_stages_rules_but_never_runs_sudo(tmp_path, monkeypatch):
+def test_the_resolver_leaves_non_devices_alone_and_refuses_an_unclaimed_device(monkeypatch):
+    lifecycle = pytest.importorskip("like_keras.lifecycle")
     monkeypatch.setenv(launcher.ROOTS_ENV, str(FIXTURES))
-    written, staged, sudo = launcher.install_rules(unit_dir=tmp_path / "units", staged=tmp_path / "90.rules",
-                                                   python="/py", reload=False)
-    assert sorted(p.name for p in written) == ["lk-owner@.service", "lk-plug@.service"]
-    assert staged.read_text().startswith("# Generated by `robot-drivers install-rules`")
-    assert sudo.startswith(f"sudo install -m 0644 {staged} /etc/udev/rules.d/90-lk-owner.rules && sudo udevadm control --reload")
+    assert launcher.target("fake_pkg.mod:deployment") is None, "a module:callable target is like_keras' own"
+    with pytest.raises(lifecycle.Refused, match="no driver claims it"):
+        launcher.target("net:nobody0")
+    found = launcher.target("net:lkfake0")
+    assert found.name == "net:lkfake0" and found.python == sys.executable
+    assert found.env[launcher.ROOTS_ENV] == str(FIXTURES), "lk start hands the dev roots on to the unit"
+    assert "owner = fake_launcher_driver:deployment" in found.describe
 
 
 # ----- the gate: exactly one of part / owner, resolving, with a type -------------------------------------------------
@@ -248,95 +181,95 @@ def test_building_the_default_owner_calls_nothing_on_the_part(part_type):
     assert deployment.describe()["exposed"], "every port of the one component is exposed"
 
 
-# ----- a real owner process for the fake driver (no systemd here) ------------------------------------------------------
+
+
+# ----- real `lk` processes for the fake driver (no systemd here; like_keras tests the real unit) -----------------------
 @pytest.fixture
 def fake_env(tmp_path, monkeypatch):
-    pytest.importorskip("like_keras.names")
+    pytest.importorskip("like_keras.lifecycle")
     runtime = tmp_path / "rt"
     runtime.mkdir()
+    # WHY LK_TARGETS too: the entry point is registered once robot_drivers is (re)installed; the dev venv may predate it
     env = {**os.environ, "XDG_RUNTIME_DIR": str(runtime), launcher.ROOTS_ENV: str(FIXTURES),
-           "FAKE_LAUNCHER_ROWS": str(tmp_path / "rows.jsonl")}
-    env.pop("NOTIFY_SOCKET", None)
-    env.pop("INVOCATION_ID", None)
+           "LK_TARGETS": "robot_drivers.launcher:target", "FAKE_LAUNCHER_ROWS": str(tmp_path / "rows.jsonl")}
+    for key in ("NOTIFY_SOCKET", "INVOCATION_ID", "LK_UNIT"):
+        env.pop(key, None)
     for key in ("XDG_RUNTIME_DIR", launcher.ROOTS_ENV):
         monkeypatch.setenv(key, env[key])
     return env
 
 
-class Process:
-    def __init__(self, env, *args):
-        self.process = subprocess.Popen([sys.executable, "-m", "robot_drivers.launcher", *args], env=env,
+def lk(env, *args):
+    done = subprocess.run([sys.executable, "-m", "like_keras.cli", *args], env=env, capture_output=True, text=True,
+                          timeout=120)
+    return done.returncode, json.loads(done.stdout.strip().splitlines()[-1]), done
+
+
+class Running:
+    def __init__(self, env, device):
+        self.process = subprocess.Popen([sys.executable, "-m", "like_keras.cli", "run", device], env=env,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         self.lines: list[str] = []
         threading.Thread(target=lambda: [self.lines.append(line.rstrip()) for line in self.process.stdout],
                          daemon=True).start()
 
-    def wait_for(self, prefix, count=1, timeout_s=30.0):
+    def ready(self, timeout_s=60.0) -> dict:
         deadline = time.monotonic() + timeout_s
         while time.monotonic() < deadline:
-            found = [line for line in self.lines if line.startswith(prefix)]
-            if len(found) >= count:
-                return found[-1]
+            for line in self.lines:
+                if line.startswith("{") and json.loads(line).get("state") == "running":
+                    return json.loads(line)
+            if self.process.poll() is not None:
+                break
             time.sleep(0.05)
-        raise AssertionError(f"no {prefix!r} x{count}: {self.lines} (exit {self.process.poll()})")
+        raise AssertionError(f"lk run never served: {self.lines} (exit {self.process.poll()})")
 
     def stop(self):
         if self.process.poll() is None:
             self.process.send_signal(signal.SIGTERM)
-        return self.process.wait(timeout=20)
+        return self.process.wait(timeout=30)
 
 
 def served_pid(name):
+    from like_keras import names
     from like_keras.attach import request
 
-    hello, _, connection = request(launcher.address_of(name))
+    hello, _, connection = request(names.address(name))
     connection.close()
     return hello["pid"]
 
 
-@pytest.mark.parametrize("device", ["net:lkfake0", "net:lkfake1"])  # owner = ..., and the default owner of part = ...
-def test_the_owner_runner_serves_the_fake_device_and_a_second_one_attaches(fake_env, device):
-    first = Process(fake_env, "owner", device)
+@pytest.mark.parametrize("device", ["net:lkfake0", "net:lkfake1"])  # owner = ..., and the default deployment of part =
+def test_lk_runs_the_fake_device_start_refuses_it_and_stop_ends_it(fake_env, device):
+    script = Running(fake_env, device)
     try:
-        first.wait_for("ready")
-        assert served_pid(device) == first.process.pid, "exec kept the pid systemd watches"
-        second = Process(fake_env, "owner", device)
-        assert second.process.wait(timeout=30) == 0
-        assert any("already has an owner" in line for line in second.lines), second.lines
-        assert launcher.launch(device) == launcher.address_of(device)  # attach: no unit needed
+        served = script.ready()
+        assert served_pid(device) == script.process.pid == served["pid"]
+        code, row, done = lk(fake_env, "status", device, "--json")
+        assert (code, row["state"], set(row)) == (0, "running", KEYS), done.stderr
+        code, row, _ = lk(fake_env, "start", device)
+        assert code == 3 and row["state"] == "already-running" and "attach to it, or stop it first" in row["why"]
+        code, row, _ = lk(fake_env, "stop", device)
+        assert (code, row["state"]) == (0, "stopped")
+        script.process.wait(timeout=30)
     finally:
-        first.stop()
-
-
-def test_owner_replace_hands_over_and_the_replaced_owner_takes_it_back(fake_env):
-    first = Process(fake_env, "owner", "net:lkfake0")
-    second = None
+        script.stop()
+    again = Running(fake_env, device)
     try:
-        first.wait_for("ready")
-        second = Process(fake_env, "owner", "net:lkfake0", "--replace")
-        second.wait_for("ready")
-        assert served_pid("net:lkfake0") == second.process.pid
-        assert first.process.poll() is None, "the replaced owner waits in line"
-        second.stop()
-        first.wait_for("ready", count=2)
-        assert served_pid("net:lkfake0") == first.process.pid
+        assert again.ready()["pid"] == again.process.pid, "a stopped device's name can be run again"
     finally:
-        if second is not None:
-            second.stop()
-        first.stop()
+        again.stop()
 
 
-def test_owner_refuses_an_unclaimed_device_with_the_refused_code(fake_env):
-    done = subprocess.run([sys.executable, "-m", "robot_drivers.launcher", "owner", "net:nobody0"], env=fake_env,
-                          capture_output=True, text=True, timeout=60)
-    assert done.returncode == launcher.EXIT_REFUSED
-    assert "no driver claims it" in done.stderr.strip().splitlines()[-1]
+def test_lk_refuses_an_unclaimed_device_with_the_reason(fake_env):
+    code, row, _ = lk(fake_env, "start", "net:nobody0")
+    assert (code, row["state"]) == (11, "refused") and "no driver claims it" in row["why"]
+    code, row, _ = lk(fake_env, "run", "net:nobody0")
+    assert code == 11 and "no driver claims it" in row["why"]
 
 
-def test_launch_refuses_with_the_reason_as_the_last_stderr_line(fake_env):
-    done = subprocess.run([sys.executable, "-m", "robot_drivers.registry", "launch", "net:nobody0"], env=fake_env,
-                          capture_output=True, text=True, timeout=60)
-    assert done.returncode != 0 and "no driver claims it" in done.stderr.strip().splitlines()[-1]
-    helped = subprocess.run([sys.executable, "-m", "robot_drivers.registry", "launch", "--help"], env=fake_env,
-                            capture_output=True, text=True, timeout=60)
-    assert helped.returncode == 0
+def test_the_robot_drivers_cli_has_no_lifecycle_verbs():
+    for verb in ("launch", "owner", "owners"):
+        done = subprocess.run([sys.executable, "-m", "robot_drivers.registry", verb, "--help"], capture_output=True,
+                              text=True, timeout=60)
+        assert done.returncode == 2, f"robot-drivers {verb} is gone: `lk start|status` (like_keras) replaces it"

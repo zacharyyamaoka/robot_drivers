@@ -1,65 +1,54 @@
-"""The Component Launcher (docs/peps/0006): for a device a driver claims, exactly one owner process runs it, and anyone
-who asks learns where to attach. Linux does the watching and the starting (udev + systemd user units); like_keras holds
-the name (like_keras.names, CONTRACT §15 A76); the driver provides one function.
+"""A device as a like_keras target (docs/peps/0006, amendment "superseded"): robot_drivers resolves a device key to
+what `lk run` builds; like_keras owns the lifecycle (`lk run / start / stop / status`, CONTRACT §15 A79).
 
-    robot-drivers launch usb:0483:5740:272813EF       # attach-or-start; prints the attach address (last stdout line)
-    robot-drivers launch <device> --replace           # a deliberate launch takes the name over; the old owner queues
-    robot-drivers owners [--json]                     # who owns what (read-only)
-    robot-drivers owner <device>                      # run one owner in the foreground (the unit's command)
-    robot-drivers install-rules                       # the systemd user templates + the udev rules (prints the sudo line)
-    systemctl --user stop lk-owner@<name>             # stop: stock, no verb of ours
+    lk start usb:8086:0b5b:130523071221        # resolve the device -> its driver (the DEPLOYED one) -> run it as a unit
+    lk status --json                           # every claimed plugged device and every running name
+    lk stop usb:8086:0b5b:130523071221         # end it (a script holding the name too)
+    robot-drivers install-rules                # node permissions only (plugdev 0660); prints the sudo line
 
-    from robot_drivers import launcher
-    address = launcher.launch("usb:0483:5740:272813EF")   # "unix:/run/user/1000/like_keras/usb:0483:5740:272813EF.sock"
-    arm = lk.attach(address)                               # every client, always: attach only
+The resolver is registered on the entry point group `like_keras.targets` (pyproject.toml) as `target` below: for a
+device key, a port path (1-3) or a /dev node it finds the ONE driver that strongly claims the device among the deployed
+drivers (robot_drivers.deploy; `$ROBOT_DRIVERS_ROOTS` for dev checkouts on purpose), and returns a like_keras Target:
+the name (the device key without the port when it has a serial), a build function that composes the runner stack
+(the driver's src in front of sys.path, its venv's site-packages behind) and calls the driver's `owner =` builder, or
+wraps its `part =` in the default one-component Deployment, and the processes that hold the device WITHOUT the name.
 
-A driver declares, on the `[[driver.match]]` it serves, ONE of (docs/peps/0006, amendment 2026-12-11):
+A driver declares, on the `[[driver.match]]` it serves, ONE of:
 
-    part = "driver_realsense:RealSenseCamera.from_device"   # (device: DeviceAddress) -> the driver; the default owner is
-                                                           # a one-component Deployment of robot_components.component(part)
+    part = "driver_realsense:RealSenseCamera.from_device"   # (device: DeviceAddress) -> the driver; the default
+                                                           # deployment is robot_components.component(part) alone
     owner = "driver_moteus_owner.launch:deployment"        # (device: DeviceAddress) -> an unstarted lk.Deployment, for a
                                                            # device with children (the fdcanusb: adapter -> boards)
+                                                           # (follow-up: rename the key to `deployment =`)
 
-The device's name is its key without the port when it has a serial (`usb:0483:5740:272813EF`), so the same adapter on
-another port keeps its address; only a device with no serial keeps the port (`usb:0483:5740@1-3`).
-
-Exit codes of `owner`: 0 stopped or already owned (it then attaches nowhere; the name's owner serves), 10 replaced (only
-without a queue; like_keras.names.EXIT_REPLACED), 11 refused (plan() said no; the reason is the last stderr line).
+v1 (Zach, 2026-12-11): no transfer, no auto-start, no queue. "I almost just imagine like you have a button in robotdx to
+start/stop component... so if its not running then you get start/stop if it is running you get attach/detach."
 """
 
 from __future__ import annotations
 
 import argparse
 import importlib
-import importlib.util
 import json
 import os
 import re
 import shlex
-import socket
+import shutil
 import subprocess
 import sys
-import time
 from dataclasses import dataclass
 from pathlib import Path
 
-EXIT_REPLACED = 10  # = like_keras.names.EXIT_REPLACED (a unit counts it as clean)
-EXIT_REFUSED = 11
-OWNER_UNIT, PLUG_UNIT = "lk-owner", "lk-plug"
-UDEV_FILE = "90-lk-owner.rules"
+UDEV_FILE = "90-lk-owner.rules"  # WHY the old file name: installing the new one replaces the auto-start rules in place
 UDEV_TARGET = Path("/etc/udev/rules.d") / UDEV_FILE
-ALIAS_DIR = "/dev/lk"  # SYSTEMD_ALIAS of a claimed device: its device unit is dev-lk-<name>.device
-ROOTS_ENV = "ROBOT_DRIVERS_ROOTS"  # where */robot-driver.toml are read (os.pathsep list; default ~)
+ROOTS_ENV = "ROBOT_DRIVERS_ROOTS"  # where */robot-driver.toml are read (os.pathsep list); unset: the deployed drivers
 SYSFS_ENV = "ROBOT_DRIVERS_SYSFS_ROOT"  # a recorded sysfs tree instead of / (tests, the plug-in replay)
-READY_TIMEOUT_S = 30.0
-UNIT_ENV = "ROBOT_DRIVERS_OWNER_UNIT"  # set by lk-owner@.service to its own name: "started by" in owners and REFUSED
+PASSED_ENV = (ROOTS_ENV, SYSFS_ENV, "ROBOT_DRIVERS_DEPLOY_ROOT")  # what `lk start` hands on to the unit it starts
+DEVICE_TEXT = re.compile(r"^(usb|net|tty|can|pci|spi|i2c):|^/dev/|^\d+-[\d.]+$")
 
 
 class Refused(RuntimeError):
-    """plan() said refuse, or the owner could not be started: the message is the reason."""
-
-
-# ---------------------------------------------------------------- the pure decision (PEP 0006's table)
+    """The device cannot be run: the message is the reason."""
 
 
 @dataclass(frozen=True)
@@ -72,45 +61,6 @@ class Claim:
     kind: str = "owner"  # "owner" (-> a Deployment) | "part" (-> the driver; the default one-component owner)
     repo: str = ""
     part_type: str | None = None  # kind "part": the CONTRACTS key whose component wraps it
-
-
-@dataclass(frozen=True)
-class Seen:
-    """Read-only facts about who has the device now (/proc, the name's lock, the socket)."""
-
-    socket_answers: bool = False
-    lock_holder: str | None = None  # "pid 812 lk-owner@...", "pid 4410 fivebar deployment"
-    tty_holders: tuple[str, ...] = ()  # openers that hold the port WITHOUT the lock (moteus_tool, old code)
-
-
-@dataclass(frozen=True)
-class Plan:
-    action: str  # "attach" | "start" | "refuse"
-    why: str
-
-
-def plan(name: str, claims: list[Claim], seen: Seen, *, replace: bool = False) -> Plan:
-    """Attach, start or refuse, and why: PEP 0006's decision, from read-only facts (tests/test_launcher.py's table)."""
-    if not claims:
-        return Plan("refuse", "no driver claims it (unclaimed device)")
-    if len(claims) > 1:
-        return Plan("refuse", f"claimed by {len(claims)} drivers: {[c.driver for c in claims]}")
-    if not claims[0].strong:
-        return Plan("refuse", "vid:pid-only claim: would open someone else's device")
-    if not claims[0].owner:
-        return Plan("refuse", f"{claims[0].driver} declares no part = or owner = on this match: nothing to run")
-    if seen.tty_holders and not seen.lock_holder:
-        return Plan("refuse", f"held without the lock by {seen.tty_holders[0]}: no owner can open it safely")
-    if seen.socket_answers and not replace:
-        return Plan("attach", f"{name} already has an owner ({seen.lock_holder})")
-    if seen.lock_holder and replace:
-        return Plan("start", f"replace {seen.lock_holder}: it releases, then the new owner takes the name")
-    if seen.lock_holder:
-        return Plan("attach", f"{seen.lock_holder} is starting; wait for {name} to answer")
-    return Plan("start", f"start {claims[0].owner} as {name}")
-
-
-# ---------------------------------------------------------------- the device and its name
 
 
 def device_name(device) -> str:
@@ -127,7 +77,7 @@ def device_name(device) -> str:
         address = Usb(address.vendor_id, address.product_id, serial=address.serial, port_path=None)
     name = address_key(address)
     if "/" in name or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.:@-]*", name):
-        raise Refused(f"{name!r} cannot be an owner name (a '/' or another character like_keras names refuse): claim the "
+        raise Refused(f"{name!r} cannot be a like_keras name (a '/' or another character names refuse): claim the "
                       "device by its USB key instead")
     return name
 
@@ -210,95 +160,7 @@ def claims_for(device, declarations) -> list[Claim]:
     return found
 
 
-def _socket_dir() -> Path:
-    return Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "like_keras"
-
-
-def address_of(name: str) -> str:
-    return f"unix:{_socket_dir() / (name + '.sock')}"
-
-
-def _answers(name: str, timeout_s: float = 0.5) -> bool:
-    path = _socket_dir() / f"{name}.sock"
-    if not path.exists():
-        return False
-    probe = socket.socket(socket.AF_UNIX)
-    probe.settimeout(timeout_s)
-    try:
-        probe.connect(str(path))
-        return True
-    except OSError:
-        return False
-    finally:
-        probe.close()
-
-
-def lock_holder(name: str) -> dict | None:
-    """Who holds the name's lock: like_keras.names.holder when like_keras is installed, else the kernel's lock table."""
-    try:
-        from like_keras import names  # noqa: PLC0415
-
-        return names.holder(lock_path=str(_socket_dir() / f"{name}.lock"))
-    except ImportError:
-        pass
-    path = _socket_dir() / f"{name}.lock"
-    try:
-        stat = path.stat()
-    except FileNotFoundError:
-        return None
-    want = f"{os.major(stat.st_dev):02x}:{os.minor(stat.st_dev):02x}:{stat.st_ino}"
-    for line in Path("/proc/locks").read_text().splitlines():
-        fields = line.split()
-        if "->" not in fields and len(fields) > 5 and fields[1] == "FLOCK" and fields[5] == want:
-            try:
-                written = json.loads(path.read_text() or "{}")
-            except ValueError:
-                written = {}
-            return {**written, "pid": int(fields[4])}
-    return None
-
-
-def _ttys(usb) -> list[str]:
-    """The /dev/tty* nodes of a USB device (its interfaces' tty children in sysfs)."""
-    if usb is None or not usb.source:
-        return []
-    folder = Path(usb.source)
-    return sorted({f"/dev/{tty.name}" for tty in folder.glob("*/tty/*")} | {f"/dev/{tty.name}" for tty in folder.glob("*/tty*")
-                   if tty.name.startswith("tty") and tty.is_dir() and not (tty / "tty").exists()})
-
-
-def tty_holders(usb, *, except_pids: set[int] = frozenset()) -> tuple[str, ...]:
-    """Processes (this user's: /proc fds are private) holding the device's tty open, other than `except_pids`."""
-    nodes = set(_ttys(usb))
-    if not nodes:
-        return ()
-    held = []
-    for proc in Path("/proc").iterdir():
-        if not proc.name.isdigit() or int(proc.name) in except_pids:
-            continue
-        try:
-            for fd in (proc / "fd").iterdir():
-                if os.readlink(fd) in nodes:
-                    command = (proc / "cmdline").read_bytes().split(b"\0")[0].decode(errors="replace")
-                    held.append(f"pid {proc.name} {Path(command).name}")
-                    break
-        except OSError:
-            continue
-    return tuple(held)
-
-
-def seen(name: str, usb=None) -> Seen:
-    holder = lock_holder(name)
-    pids = {holder["pid"]} if holder else set()
-    who = f"pid {holder['pid']} {holder.get('by') or ''}".strip() if holder else None
-    return Seen(socket_answers=_answers(name), lock_holder=who, tty_holders=tty_holders(usb, except_pids=pids))
-
-
-# ---------------------------------------------------------------- systemd
-
-
 PORT_INSTANCE = re.compile(r"^(usb:[0-9a-f]{4}:[0-9a-f]{4}):port(\d+)_([0-9.]+)$")
-PORT_NAME = re.compile(r"^(usb:[0-9a-f]{4}:[0-9a-f]{4})@(\d+)-([0-9.]+)$")
 
 
 def name_of_instance(instance: str) -> str:
@@ -309,171 +171,39 @@ def name_of_instance(instance: str) -> str:
     return f"{found.group(1)}@{found.group(2)}-{found.group(3)}" if found else text
 
 
-def unit_instance(name: str) -> str:
-    """The unit instance of a device name. A no-serial USB name `usb:<vid>:<pid>@<bus>-<devpath>` is
-    `usb:<vid>:<pid>:port<bus>_<devpath>`: the instance udev builds from `$attr{busnum}` / `$attr{devpath}`. WHY no '@'
-    or '-' in it: '@' cannot sit in an instance, '-' becomes '/' in %I and \\x2d in the /dev/lk alias's device unit, so
-    the plug's `BindsTo=dev-lk-%i.device` would name another unit. Anything else: systemd-escape ([A-Za-z0-9:_.] stay,
-    the rest \\xNN; the serial names need none)."""
-    found = PORT_NAME.match(name)
-    if found:
-        return f"{found.group(1)}:port{found.group(2)}_{found.group(3)}"
-    out = []
-    for index, char in enumerate(name):
-        if char.isascii() and (char.isalnum() or char in ":_" or (char == "." and index)):
-            out.append(char)
-        else:
-            out.append("".join(f"\\x{byte:02x}" for byte in char.encode()))
-    return "".join(out)
+def claim_problem(claims: list[Claim]) -> str | None:
+    """Why none of `claims` can be run, or None: exactly one strong claim that names what to run."""
+    if not claims:
+        return "no driver claims it (unclaimed device)"
+    if len(claims) > 1:
+        return f"claimed by {len(claims)} drivers: {[c.driver for c in claims]}"
+    if not claims[0].strong:
+        return "vid:pid-only claim: would open someone else's device"
+    if not claims[0].owner:
+        return f"{claims[0].driver} declares no part = or owner = on this match: nothing to run"
+    return None
 
 
-def unit_of(name: str, template: str = OWNER_UNIT) -> str:
-    return f"{template}@{unit_instance(name)}.service"
+def _usb_folder(usb) -> Path | None:
+    return Path(usb.source) if usb is not None and getattr(usb, "source", None) else None
 
 
-def _systemctl(*args: str, timeout_s: float = 120.0) -> subprocess.CompletedProcess:
-    return subprocess.run(["systemctl", "--user", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                          timeout=timeout_s, check=False)
+def holders(usb) -> list[tuple[int, str]]:
+    """Processes (this user's) holding any of the device's nodes open: tty, video, hidraw, its usbfs node."""
+    from robot_drivers import vendor_only  # noqa: PLC0415
 
-
-def _unit_state(unit: str) -> dict:
-    done = _systemctl("show", unit, "-p", "ActiveState,SubState,MainPID,Result,LoadState,ExecMainStatus")
-    return dict(line.split("=", 1) for line in done.stdout.splitlines() if "=" in line)
-
-
-def _journal_last(unit: str) -> str:
-    done = subprocess.run(["journalctl", "--user", "-u", unit, "-n", "20", "-o", "cat", "--no-pager"],
-                          stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=10)
-    lines = [line for line in done.stdout.splitlines() if line.strip() and not line.startswith(("Started ", "Starting "))]
-    return lines[-1] if lines else ""
-
-
-def _marker(name: str) -> Path:
-    return _socket_dir() / f"{name}.replace"
-
-
-# ---------------------------------------------------------------- the verbs
-
-
-def launch(device: str, *, replace: bool = False, timeout_s: float = READY_TIMEOUT_S, dry_run: bool = False) -> str:
-    """Attach-or-start, idempotent: the attach address of `device`'s owner, starting `lk-owner@<name>` when none runs.
-    With replace, a deliberate launch takes the name over (the old owner queues). Raises Refused with the reason.
-    `dry_run`: decide only, start nothing, return "<action>: <why>"."""
-    address, usb = resolve(device)
-    name = device_name(usb or address)
-    facts = seen(name, usb)
-    decided = plan(name, claims_for(usb or address, declarations()), facts, replace=replace)
-    if decided.action == "refuse":
-        raise Refused(decided.why)
-    if dry_run:
-        return f"{decided.action}: {decided.why}"
-    if decided.action == "attach":
-        return _wait_answer(name, timeout_s, why=decided.why)
-    unit = unit_of(name)
-    state = _unit_state(unit)
-    if state.get("LoadState") == "not-found":
-        raise Refused(f"{unit} is not installed: run `robot-drivers install-rules` (writes the systemd user templates)")
-    ours = facts.lock_holder and state.get("MainPID") not in (None, "0") and facts.lock_holder.startswith(
-        f"pid {state.get('MainPID')} ")
-    if replace and ours:
-        done = _systemctl("restart", unit)  # WHY: the owner IS our unit: a restart is the stock same-owner hand-off
-    else:
-        if replace and facts.lock_holder:
-            _marker(name).parent.mkdir(parents=True, exist_ok=True)
-            _marker(name).write_text(json.dumps({"replace": True, "by": f"robot-drivers launch pid {os.getpid()}"}))
-        done = _systemctl("start", unit)
-    if done.returncode != 0:
-        last = _journal_last(unit) or (done.stderr.strip().splitlines() or [f"exit {done.returncode}"])[-1]
-        raise Refused(f"{unit} did not start: {last}")
-    return _wait_answer(name, timeout_s, why=f"{unit} started")
-
-
-def _wait_answer(name: str, timeout_s: float, *, why: str) -> str:
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        if _answers(name):
-            return address_of(name)
-        time.sleep(0.05)
-    unit = unit_of(name)
-    tail = _journal_last(unit)
-    raise Refused(f"{name} did not answer within {timeout_s:g} s ({why})" + (f"; {unit}: {tail}" if tail else ""))
-
-
-def owners() -> list[dict]:
-    """Every claimed plugged device and every owner name: who owns it, or why none, and each driver's deployed sha.
-    Read-only (sysfs, /proc, systemd, deployed.json)."""
-    from robot_drivers import deploy, devices  # noqa: PLC0415
-
-    try:
-        found = declarations()
-    except Refused:
-        found = []
-    rows: dict[str, dict] = {}
-    for folder in devices.plugged_usb(_sysfs_root()):
-        usb = devices.read_usb(folder)
-        claims = claims_for(usb, found)
-        if not claims:
-            continue
-        try:
-            name = device_name(usb)
-        except Refused:
-            continue
-        rows[name] = {"name": name, "device": usb.key, "port": usb.port, "drivers": [c.driver for c in claims],
-                      "runs": claims[0].owner if len(claims) == 1 else None}
-    directory = _socket_dir()
-    for lock in sorted(directory.glob("*.lock")) if directory.is_dir() else []:
-        name = lock.name[: -len(".lock")]
-        if name not in rows and lock_holder(name) is not None:
-            rows[name] = {"name": name, "device": None, "port": None, "drivers": [], "runs": None}
-    done = _systemctl("list-units", f"{OWNER_UNIT}@*", "--all", "--plain", "--no-legend", "--no-pager")
-    units = [line.split()[0] for line in done.stdout.splitlines() if line.strip()]
-    for unit in units:
-        state = _unit_state(unit)
-        name = name_of_instance(unit[len(OWNER_UNIT) + 1: -len(".service")])
-        rows.setdefault(name, {"name": name, "device": None, "port": None, "drivers": [], "runs": None})
-        rows[name]["unit"] = {"name": unit, **state}
-    deployed = deploy.status()
-    by_driver = {d.name: Path(d.repo).name for d in found}
-    for name, row in rows.items():
-        row["deployed"] = {driver: deployed.get(by_driver.get(driver, ""), {}) for driver in row["drivers"]}
-        holder = lock_holder(name)
-        unit = row.get("unit") or {}
-        row["address"] = address_of(name)
-        row["answers"] = _answers(name)
-        row["pid"] = holder["pid"] if holder else None
-        if holder:
-            plugged = _unit_state(unit_of(name, PLUG_UNIT)).get("ActiveState") == "active"
-            by_unit = str(holder["pid"]) == unit.get("MainPID")
-            row["started_by"] = ("plug-in" if plugged else "launch") if by_unit else (holder.get("by") or "by hand")
-            row["state"] = "owned"
-            row["owner"] = f"pid {holder['pid']} {holder.get('by') or ''}".strip()
-        elif unit.get("ActiveState") == "failed" or unit.get("Result") not in (None, "success"):
-            row["state"] = "owner failed"
-            row["why"] = _journal_last(unit["name"])
-        elif row["device"]:
-            usb = next((devices.read_usb(f) for f in devices.plugged_usb(_sysfs_root())
-                        if devices.read_usb(f).key == row["device"]), None)
-            held = tty_holders(usb)
-            row["state"] = "held without the lock" if held else "claimed, no owner"
-            if held:
-                row["why"] = held[0]
-        else:
-            row["state"] = "no owner"
-    return sorted(rows.values(), key=lambda row: row["name"])
-
-
-def owners_text(rows: list[dict]) -> str:
-    if not rows:
-        return "no claimed device and no owner name"
-    lines = []
-    for row in rows:
-        what = row.get("owner") or row.get("why") or ""
-        lines.append(f"{row['name']}  {row['state']}" + (f" ({row.get('started_by')})" if row.get("started_by") else "")
-                     + (f"  {what}" if what else "") + (f"  drivers {row['drivers']}" if row["drivers"] else ""))
-    return "\n".join(lines)
-
-
-# ---------------------------------------------------------------- the owner runner
+    folder = _usb_folder(usb)
+    if folder is None:
+        return []
+    found = []
+    for pids in vendor_only.open_holders(vendor_only.all_nodes(folder)).values():
+        for pid in pids:
+            try:
+                command = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")[0].decode(errors="replace")
+            except OSError:
+                command = "?"
+            found.append((pid, Path(command).name))
+    return sorted(set(found))
 
 
 def driver_paths(repo: Path) -> tuple[list[str], list[str]]:
@@ -505,8 +235,8 @@ def compose(repo: Path) -> None:
         site.addsitedir(folder)  # appends: the runner's robot_msgs / robot_models / like_keras win
 
 
-# WHY these imports in the probe: they are what `serve` and the default wrapper import before the driver's code runs
-RUNNER_IMPORTS = ("robot_drivers.launcher", "like_keras", "like_keras.names", "robot_msgs.control")
+# WHY these imports in the probe: they are what `lk run` and the default wrapper import before the driver's code runs
+RUNNER_IMPORTS = ("robot_drivers.launcher", "like_keras", "like_keras.names", "like_keras.lifecycle", "robot_msgs.control")
 PART_IMPORTS = ("robot_components", "robot_drivers.switch", "robot_drivers.ideal")
 
 
@@ -559,56 +289,6 @@ def verify_deployment(path: Path, *, probe=None) -> list[str]:
             for what, why in sorted(failed.items())]
 
 
-def owner(device: str, *, replace: bool = False, queue: bool = True, execute=os.execve) -> int:
-    """Run `device`'s owner in the foreground (the unit's command): plan(), then exec the driver's own interpreter on
-    `serve`, which takes the name, builds, starts and serves. Returns only when it does not exec (refused, attached)."""
-    from robot_drivers import registry  # noqa: PLC0415
-
-    marker = None
-    try:
-        address, usb = resolve(device)
-        name = device_name(usb or address)
-        marker = _marker(name)
-        if marker.exists():  # a deliberate `launch --replace` asked this start to take the name over
-            replace = replace or bool(json.loads(marker.read_text() or "{}").get("replace"))
-            marker.unlink(missing_ok=True)
-        claims = claims_for(usb or address, declarations())
-        decided = plan(name, claims, seen(name, usb), replace=replace)
-    except (Refused, ValueError) as error:
-        print(f"robot-drivers owner {device}: refused: {error}", file=sys.stderr, flush=True)
-        return EXIT_REFUSED
-    if decided.action == "refuse":
-        print(f"robot-drivers owner {device}: refused: {decided.why}", file=sys.stderr, flush=True)
-        return EXIT_REFUSED
-    if decided.action == "attach":
-        print(f"robot-drivers owner {device}: {decided.why}; not starting a second owner", flush=True)
-        return 0
-    claim = claims[0]
-    repo = Path(claim.repo)
-    mismatch = runner_version_problem(repo)
-    if mismatch:
-        print(f"robot-drivers owner {device}: refused: {mismatch}", file=sys.stderr, flush=True)
-        return EXIT_REFUSED
-    # WHY the launcher's own interpreter, not the driver's (PEP 0006 amendment "one runner stack"): the runner, the name
-    # lock, the default wrapper AND the message/model packages they import (robot_msgs, robot_models, robot_diagnostics,
-    # robot_state_machine, like_keras, robot_components) are one version, the one robot_drivers' tests ran. Prepending a
-    # few source trees onto the driver's env mixed a new robot_drivers with the driver's older robot_msgs / robot_models
-    # (2026-12-11: the D405 and PIXY owners died on ImportError). The driver adds only its code (front) and its own
-    # third-party libraries (its venv's site-packages, behind ours): compose().
-    python = Path(sys.executable)
-    env = dict(os.environ)
-    key = (usb.address if usb else address)
-    from robot_msgs.control import address_key  # noqa: PLC0415
-
-    argv = [str(python), "-m", "robot_drivers.launcher", "serve", "--name", name, "--device", address_key(key),
-            "--target", claim.owner, "--kind", claim.kind, "--driver-repo", str(repo), *(["--part-type", claim.part_type] if claim.part_type else []),
-            *(["--replace"] if replace else []),
-            *([] if queue else ["--no-queue"])]
-    print(f"robot-drivers owner {device}: {decided.why} ({claim.driver}, {python})", flush=True)
-    execute(argv[0], argv, env)
-    return 0  # only a test's execute returns
-
-
 def _target(dotted: str):
     module, _, qualname = dotted.partition(":")
     value = importlib.import_module(module)
@@ -641,47 +321,61 @@ def part_deployment(part, part_type: str, *, hz: float = 50.0):
     return deployment
 
 
-def _sd_notify(text: str) -> None:
-    path = os.environ.get("NOTIFY_SOCKET")
-    if not path:
-        return
-    target = "\0" + path[1:] if path.startswith("@") else path
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
-        sock.connect(target)
-        sock.sendall(text.encode())
+def target(text: str):
+    """The like_keras resolver (entry point `like_keras.targets`): a device -> a like_keras Target, None for text that
+    is not a device, like_keras.lifecycle.Refused with the reason when the device cannot be run."""
+    if not DEVICE_TEXT.search(text):
+        return None
+    from like_keras.lifecycle import Refused as NotRunnable, Target  # noqa: PLC0415
+    from robot_msgs.control import address_key, parse_address_key  # noqa: PLC0415
 
-
-def serve(name: str, device_key: str, target: str, kind: str, *, part_type: str | None = None, replace: bool = False,
-          queue: bool = True, driver_repo: str | None = None) -> int:
-    """In the driver's env: hold `name` (like_keras.names.own), build from the declared target with the device, serve it,
-    tell systemd it is ready; on a replace request hand over and wait in line. Returns own()'s code."""
-    from like_keras import names  # noqa: PLC0415
-    from robot_msgs.control import parse_address_key  # noqa: PLC0415
-
-    if driver_repo:
-        compose(Path(driver_repo))
-    address = parse_address_key(device_key)
-    function = _target(target)
+    try:
+        address, usb = resolve(text)
+        name = device_name(usb or address)
+        claims = claims_for(usb or address, declarations())
+    except (Refused, ValueError) as error:
+        raise NotRunnable(str(error)) from None
+    problem = claim_problem(claims) or runner_version_problem(Path(claims[0].repo))
+    if problem:
+        raise NotRunnable(f"{name}: {problem}")
+    claim = claims[0]
+    key = address_key(usb.address if usb else address)
 
     def build():
-        made = function(address)
-        return made if kind == "owner" else part_deployment(made, part_type)
+        compose(Path(claim.repo))
+        made = _target(claim.owner)(parse_address_key(key))
+        return made if claim.kind == "owner" else part_deployment(made, claim.part_type)
 
-    def ready(attach: str) -> None:
-        print(f"ready {attach}", flush=True)
-        _sd_notify(f"READY=1\nSTATUS=serving {name} at {attach}\nMAINPID={os.getpid()}")
+    # WHY this interpreter (PEP 0006 amendment "one runner stack"): robot_msgs, robot_models and like_keras are the
+    # versions robot_drivers' tests ran; the driver adds only its src (front) and its site-packages (behind)
+    return Target(name=name, build=build, describe=f"{claim.driver}: {claim.kind} = {claim.owner}",
+                  holders=lambda: holders(usb), python=sys.executable,
+                  env={key_: os.environ[key_] for key_ in PASSED_ENV if os.environ.get(key_)})
 
-    # WHY the unit's own variable, not INVOCATION_ID: any process started from a desktop or agent session inherits one
-    unit = os.environ.get(UNIT_ENV)
-    started_by = f"{unit} ({target})" if unit else f"robot-drivers owner pid {os.getpid()} ({target})"
+
+def known() -> list[str]:
+    """Every plugged USB device some deployed driver claims, by name (what `lk status` lists before anything runs)."""
+    from robot_drivers import devices  # noqa: PLC0415
+
     try:
-        return names.own(name, build, replace=replace, queue=queue, ready=ready, by=started_by)
-    except names.NameTaken as taken:
-        print(f"{name}: already owned ({taken}); not starting a second owner", flush=True)
-        return 0
+        found = declarations()
+    except Refused:
+        return []
+    names = []
+    for folder in devices.plugged_usb(_sysfs_root()):
+        usb = devices.read_usb(folder)
+        if claims_for(usb, found):
+            try:
+                names.append(device_name(usb))
+            except Refused:
+                continue
+    return sorted(set(names))
 
 
-# ---------------------------------------------------------------- generated rules (PEP 0006: the registry drives udev)
+target.known = known
+
+
+# ---------------------------------------------------------------- generated rules (permissions only)
 
 
 def _glob(text: str) -> str:
@@ -691,45 +385,28 @@ def _glob(text: str) -> str:
 
 
 def udev_rules(declarations) -> str:
-    """The registry's USB matches -> one udev rules file (pure). For each match:
-
-    - **start on plug-in** (a match that runs something, `part =` / `owner =`): the USB device itself (one event per plug)
-      on vid:pid AND a case-insensitive glob of each string gets the systemd tag, an alias `/dev/lk/<instance>` (its device
-      unit `dev-lk-<instance>.device`) and wants `lk-plug@<instance>.service`, which wants the owner and stops it on
-      unplug. `<instance>` is the device name: `usb:<vid>:<pid>:<serial>`, or with no serial (the OBSBOT Tiny 4K)
-      `usb:<vid>:<pid>:port<busnum>_<devpath>`, which the runner reads back as `usb:<vid>:<pid>@<bus>-<devpath>`;
-    - **node permissions** (every claimed device): its USB device node, its ttys and its video4linux nodes are group
-      plugdev, mode 0660. WHY plugdev, not uaccess: a headless user service has no seat; WHY here: the rules must not
-      depend on another file (70-fdcanusb.rules gives the fdcanusb's tty 0666 today). A tty is also kept from
-      ModemManager's probing (ID_MM_DEVICE_IGNORE), which would write to it.
-    """
+    """The registry's USB matches -> one udev rules file of node PERMISSIONS only (pure): for every claimed device, its
+    USB device node, its ttys and its video4linux nodes are group plugdev, mode 0660, and a tty is kept from
+    ModemManager's probing (ID_MM_DEVICE_IGNORE), which would write to it. WHY plugdev, not uaccess: a headless user
+    service has no seat. Nothing starts on plug-in (v1, PEP 0006 amendment "superseded"): `lk start <device>` does."""
     lines = ["# Generated by `robot-drivers install-rules` from every driver's robot-driver.toml (robot_drivers PEP 0006).",
              "# Do not edit: change the driver's [[driver.match]] and run install-rules again.",
-             "# Per claimed USB device: start its owner on plug-in (by serial, else by port), and plugdev 0660 on its nodes.", ""]
+             "# Per claimed USB device: plugdev 0660 on its nodes. Nothing starts on plug-in: `lk start <device>`.", ""]
     for declaration in sorted(declarations, key=lambda d: d.name):
         for match in declaration.matches:
-            run = match.owner or match.part
             if match.transport != "usb":
                 continue
             ids = match.key.split(":")
             if len(ids) < 3 or ids[2] in ("", "*"):
                 continue
             vendor, product = ids[1].lower(), ids[2].lower()
-            prefix = f"usb:{vendor}:{product}"
             fields = [(field, _glob(value)) for field in ("manufacturer", "product") if (value := getattr(match, field))]
             own = "".join(f', ATTR{{{field}}}=="{glob}"' for field, glob in fields)
             parent = "".join(f', ATTRS{{{field}}}=="{glob}"' for field, glob in fields)
             lines.append(f"# {declaration.name}: {match.key}"
                          + (f" product {match.product!r}" if match.product else "")
-                         + (f" manufacturer {match.manufacturer!r}" if match.manufacturer else "")
-                         + (f" -> {run}" if run else " (runs nothing: node permissions only)"))
+                         + (f" manufacturer {match.manufacturer!r}" if match.manufacturer else ""))
             device = f'SUBSYSTEM=="usb", ENV{{DEVTYPE}}=="usb_device", ATTR{{idVendor}}=="{vendor}", ATTR{{idProduct}}=="{product}"{own}'
-            if run:
-                for serial, instance in (('"?*"', f"{prefix}:$attr{{serial}}"),
-                                         ('""', f"{prefix}:port$attr{{busnum}}_$attr{{devpath}}")):
-                    lines.append(f'ACTION=="add", {device}, ATTR{{serial}}=={serial}, TAG+="systemd", '
-                                 f'ENV{{SYSTEMD_ALIAS}}+="{ALIAS_DIR}/{instance}", '
-                                 f'ENV{{SYSTEMD_USER_WANTS}}+="{PLUG_UNIT}@{instance}.service"')
             lines.append(f'ACTION!="remove", {device}, GROUP="plugdev", MODE="0660"')
             under = f'ATTRS{{idVendor}}=="{vendor}", ATTRS{{idProduct}}=="{product}"{parent}'
             lines.append(f'ACTION!="remove", SUBSYSTEM=="tty", {under}, ENV{{ID_MM_DEVICE_IGNORE}}="1", '
@@ -738,103 +415,47 @@ def udev_rules(declarations) -> str:
     return "\n".join(lines) + "\n"
 
 
-def unit_files(python: str | Path) -> dict[str, str]:
-    """The two systemd user templates. lk-owner@ runs the owner (started by `launch` or by a plug); lk-plug@ is the plug:
-    bound to the device unit, it wants the owner and passes its stop on (unplug -> the owner stops)."""
-    owner_unit = f"""# Generated by `robot-drivers install-rules` (robot_drivers PEP 0006). One like_keras owner per device name.
-[Unit]
-Description=like_keras owner of %I (robot_drivers launcher)
-Documentation=https://github.com/zacharyyamaoka/robot_drivers/blob/main/docs/peps/0006-the-component-launcher-is-robot-drivers-registry-driving.md
-StartLimitIntervalSec=60
-StartLimitBurst=5
-
-[Service]
-Type=notify
-NotifyAccess=main
-Environment={UNIT_ENV}=%n
-ExecStart={python} -m robot_drivers.launcher owner %I
-Restart=on-failure
-RestartSec=2
-# 10 = replaced (like_keras.names.EXIT_REPLACED): clean, never restarted. 11 = refused: failed, never restarted.
-SuccessExitStatus=10
-RestartPreventExitStatus=10 11
-TimeoutStartSec=60
-TimeoutStopSec=20
-"""
-    plug_unit = f"""# Generated by `robot-drivers install-rules` (robot_drivers PEP 0006). The plug of device %I: udev wants it.
-[Unit]
-Description=device %I plugged in (robot_drivers launcher)
-BindsTo=dev-lk-%i.device
-After=dev-lk-%i.device
-Wants={OWNER_UNIT}@%i.service
-PropagatesStopTo={OWNER_UNIT}@%i.service
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/bin/true
-"""
-    return {f"{OWNER_UNIT}@.service": owner_unit, f"{PLUG_UNIT}@.service": plug_unit}
+def verify_rules(path: Path) -> str | None:
+    """`udevadm verify` of the staged file: None when it parses (or this udevadm has no verify), else its complaint."""
+    if shutil.which("udevadm") is None:
+        return None
+    done = subprocess.run(["udevadm", "verify", str(path)], capture_output=True, text=True, check=False,
+                          stdin=subprocess.DEVNULL, timeout=60)
+    if "Unknown command" in done.stderr or "invalid option" in done.stderr:
+        return None
+    return None if done.returncode == 0 else (done.stdout + done.stderr).strip()
 
 
-def install_rules(*, unit_dir: Path | None = None, staged: Path | None = None, python: str | Path | None = None,
-                  reload=True) -> tuple[list[Path], Path, str]:
-    """Write the user templates (unprivileged) and stage the udev rules; return (written, staged rules, the sudo line).
-    WHY a printed sudo line: /etc/udev/rules.d needs root, and sudo asks a person for a password."""
-    from robot_drivers import registry  # noqa: PLC0415
-
-    unit_dir = unit_dir or Path.home() / ".config" / "systemd" / "user"
+def install_rules(*, staged: Path | None = None) -> tuple[Path, str]:
+    """Stage the udev rules (unprivileged) and return (staged file, the sudo line). WHY a printed sudo line:
+    /etc/udev/rules.d needs root, and sudo asks a person for a password."""
     staged = staged or Path.home() / ".config" / "robot_drivers" / UDEV_FILE
-    python = python or sys.executable
-    written = []
-    unit_dir.mkdir(parents=True, exist_ok=True)
-    for file_name, text in unit_files(python).items():
-        path = unit_dir / file_name
-        if not path.exists() or path.read_text() != text:
-            path.write_text(text)
-        written.append(path)
     staged.parent.mkdir(parents=True, exist_ok=True)
     staged.write_text(udev_rules(declarations()))
-    if reload:
-        _systemctl("daemon-reload")
-    # WHY the trigger: rules apply at the next event, so already-plugged devices get their node permissions (and alias) now;
-    # an owner still starts on a device's FIRST activation only (systemd.device: Wants= of an active device is not acted
-    # on), so a device plugged before the rules needs a replug or `robot-drivers launch`
+    problem = verify_rules(staged)
+    if problem:
+        raise Refused(f"udevadm verify {staged}: {problem}")
+    # WHY the trigger: rules apply at the next event, so already-plugged devices get their node permissions now
     sudo = (f"sudo install -m 0644 {shlex.quote(str(staged))} {UDEV_TARGET} && sudo udevadm control --reload && sudo udevadm "
             "trigger --subsystem-match=usb --subsystem-match=tty --subsystem-match=video4linux --action=add")
-    return written, staged, sudo
+    return staged, sudo
 
 
 # ---------------------------------------------------------------- CLI
 
 
 def add_commands(sub) -> None:
-    """The launcher's verbs on robot-drivers' parser (registry.main)."""
-    launcher = sub.add_parser("launch", help="attach-or-start a device's owner; prints its attach address (last line)")
-    launcher.add_argument("device", help="a device key or name (usb:0483:5740:272813EF), a port path (1-3) or /dev node")
-    launcher.add_argument("--replace", action="store_true", help="take the name over; the current owner waits in line")
-    launcher.add_argument("--dry-run", action="store_true", help="say attach / start / refuse and why; start nothing")
-    lister = sub.add_parser("owners", help="every claimed device and owner name: who owns it, or why none (read-only)")
-    lister.add_argument("--json", action="store_true")
-    runner = sub.add_parser("owner", help="run one device's owner in the foreground (the lk-owner@ unit's command)")
-    runner.add_argument("device")
-    runner.add_argument("--replace", action="store_true")
-    runner.add_argument("--no-queue", action="store_true", help="when replaced, exit 10 instead of waiting in line")
-    sub.add_parser("install-rules", help="write the systemd user templates; stage the udev rules and print the sudo line")
+    """install-rules and deploy on robot-drivers' parser (registry.main). Start / stop / status: `lk` (like_keras)."""
+    sub.add_parser("install-rules", help="stage the udev rules (node permissions only) and print the sudo line")
     deployer = sub.add_parser("deploy", help="check each driver's origin/main; green moves its pinned deployment")
     deployer.add_argument("repos", nargs="*", type=Path, help="driver repos (default: every registered one under ~)")
     deployer.add_argument("--sha", help="pin this commit instead of origin/main (a rollback), through the same gate")
     deployer.add_argument("--list", action="store_true", help="each deployed driver's sha; 'update available'")
     deployer.add_argument("--verify", action="store_true",
-                          help="import every deployed driver in the runner stack, as its owner will (exit 1 on red)")
-    for parser in (launcher, lister, runner):
-        parser.add_argument("--roots", nargs="*", type=Path, default=None,
-                            help="development only: read these folders' */robot-driver.toml instead of the deployment")
+                          help="import every deployed driver in the runner stack, as `lk run` will (exit 1 on red)")
 
 
 def run_command(args) -> int:
-    if getattr(args, "roots", None):
-        os.environ[ROOTS_ENV] = os.pathsep.join(str(path) for path in args.roots)
     if args.command == "deploy":
         from robot_drivers import deploy, registry  # noqa: PLC0415
 
@@ -868,57 +489,19 @@ def run_command(args) -> int:
                 for problem in result.problems:
                     print(f"  - {problem}")
         return 1 if red else 0
-    if args.command == "launch":
-        try:
-            print(launch(args.device, replace=args.replace, dry_run=args.dry_run), flush=True)
-            return 0
-        except (Refused, ValueError) as error:
-            print(f"robot-drivers launch {args.device}: refused: {error}", file=sys.stderr)
-            return EXIT_REFUSED
-    if args.command == "owners":
-        rows = owners()
-        print(json.dumps(rows, indent=2) if args.json else owners_text(rows))
-        return 0
-    if args.command == "owner":
-        return owner(args.device, replace=args.replace, queue=not args.no_queue)
-    written, staged, sudo = install_rules()
-    for path in written:
-        print(f"wrote {path}")
+    try:
+        staged, sudo = install_rules()
+    except Refused as error:
+        print(f"robot-drivers install-rules: {error}", file=sys.stderr)
+        return 1
     text = staged.read_text().splitlines()
     matches = sum(1 for line in text if line.startswith("# ") and ": usb:" in line)
     print(f"staged the udev rules at {staged} ({sum(1 for line in text if line.startswith('ACTION'))} rules for {matches} "
-          "claimed USB ids); installing them needs root, run this once yourself:")
+          "claimed USB ids; udevadm verify passed); installing them needs root, run this once yourself:")
     print(sudo)
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    """`python -m robot_drivers.launcher owner|serve ...`: the unit's command, and the in-driver-env step it execs."""
-    parser = argparse.ArgumentParser(prog="robot_drivers.launcher")
-    sub = parser.add_subparsers(dest="command", required=True)
-    add_commands(sub)
-    server = sub.add_parser("serve", help=argparse.SUPPRESS)
-    server.add_argument("--name", required=True)
-    server.add_argument("--device", required=True)
-    server.add_argument("--target", required=True)
-    server.add_argument("--kind", choices=("owner", "part"), required=True)
-    server.add_argument("--part-type", default=None)
-    server.add_argument("--replace", action="store_true")
-    server.add_argument("--no-queue", action="store_true")
-    server.add_argument("--driver-repo", default=None)
-    args = parser.parse_args(argv)
-    if args.command == "serve":
-        return serve(args.name, args.device, args.target, args.kind, part_type=args.part_type, replace=args.replace,
-                     queue=not args.no_queue, driver_repo=args.driver_repo)
-    return run_command(args)
-
-
-__all__ = ["EXIT_REFUSED", "EXIT_REPLACED", "Claim", "Plan", "Refused", "Seen", "claims_for", "compose", "declarations", "device_name",
-           "driver_paths", "probe_runner", "runner_version_problem", "verify_deployment",
-           "name_of_instance", "unit_instance",
-           "install_rules", "launch", "owner", "owners", "part_deployment", "plan", "resolve", "serve", "udev_rules",
-           "unit_files", "unit_of"]
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+__all__ = ["Claim", "Refused", "claim_problem", "claims_for", "compose", "declarations", "device_name", "driver_paths",
+           "holders", "install_rules", "known", "part_deployment", "probe_runner", "resolve", "runner_version_problem",
+           "target", "udev_rules", "verify_deployment"]

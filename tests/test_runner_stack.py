@@ -92,15 +92,18 @@ def test_verify_deployment_reads_the_targets_from_the_pinned_toml(tmp_path):
     assert problems and "boom" in problems[0]
 
 
-def test_the_owner_execs_the_runner_interpreter_with_the_driver_repo(tmp_path, monkeypatch):
-    """The unit's command: robot_drivers' own python, `serve --driver-repo <the pinned repo>`; no PYTHONPATH mixing."""
-    repo = driver_repo(tmp_path, "driver_exec", "def deployment(device):\n    return None\n")
+def test_lk_runs_the_device_on_the_runner_interpreter_with_the_driver_composed(tmp_path, monkeypatch):
+    """What `lk start` runs: robot_drivers' own python (Target.python), and build() composes the pinned repo in the
+    `lk run` process before it imports the driver; no PYTHONPATH mixing (Target.env carries only robot_drivers' roots)."""
+    import pytest
+
+    pytest.importorskip("like_keras.lifecycle")
+    repo = driver_repo(tmp_path, "driver_exec", "import vendor_sdk\ndef deployment(device):\n    return vendor_sdk.VENDOR\n")
     monkeypatch.setenv(launcher.ROOTS_ENV, str(tmp_path))
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "rt"))
     monkeypatch.delenv("PYTHONPATH", raising=False)
-    calls = []
-    launcher.owner("net:stack0", execute=lambda path, argv, env: calls.append((path, argv, env)))
-    path, argv, env = calls[0]
-    assert path == sys.executable
-    assert argv[argv.index("--driver-repo") + 1] == str(repo)
-    assert "PYTHONPATH" not in env
+    found = launcher.target("net:stack0")
+    assert found.python == sys.executable
+    assert "PYTHONPATH" not in found.env and found.env[launcher.ROOTS_ENV] == str(tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    assert found.build() == "only in the driver env", "build() composed the driver's src and its site-packages"
+    assert sys.path.index(str(repo / "src")) < sys.path.index(next(p for p in sys.path if "site-packages" in p))
