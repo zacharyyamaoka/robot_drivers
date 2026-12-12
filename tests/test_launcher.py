@@ -75,7 +75,7 @@ def test_the_resolver_leaves_non_devices_alone_and_refuses_an_unclaimed_device(m
 
 
 def test_release_lets_go_of_what_the_owner_holds_so_a_transport_node_can_take_it(monkeypatch):
-    """like_keras A92 (`lk run --transport dora`): the launcher builds the owner to plan it, then a dora node builds it
+    """like_keras A95 (`lk run --transport dora`): the launcher builds the owner to plan it, then a dora node builds it
     again and must take the device locks; `release` closes the owner module's HELD (driver_moteus_owner.launch's rack
     locks), which the launcher's build took."""
     lifecycle = pytest.importorskip("like_keras.lifecycle")

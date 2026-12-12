@@ -346,11 +346,22 @@ def target(text: str):
         made = _target(claim.owner)(parse_address_key(key))
         return made if claim.kind == "owner" else part_deployment(made, claim.part_type)
 
+    def release() -> None:
+        """like_keras A95 (`lk run --transport dora`): the launcher built the owner only to plan it; a dora node builds it
+        again and must take the device locks, so let go of what the owner module holds for its life (its `HELD`:
+        driver_moteus_owner.launch's rack locks). A part's driver holds nothing until it is activated."""
+        if claim.kind != "owner":
+            return
+        held = getattr(sys.modules.get(claim.owner.partition(":")[0]), "HELD", None)
+        while held:
+            held.pop().close()
+
     # WHY this interpreter (PEP 0006 amendment "one runner stack"): robot_msgs, robot_models and like_keras are the
     # versions robot_drivers' tests ran; the driver adds only its src (front) and its site-packages (behind)
+    extra = {"release": release} if "release" in getattr(Target, "__dataclass_fields__", {}) else {}  # A92 or later
     return Target(name=name, build=build, describe=f"{claim.driver}: {claim.kind} = {claim.owner}",
                   holders=lambda: holders(usb), python=sys.executable,
-                  env={key_: os.environ[key_] for key_ in PASSED_ENV if os.environ.get(key_)})
+                  env={key_: os.environ[key_] for key_ in PASSED_ENV if os.environ.get(key_)}, **extra)
 
 
 def known() -> list[str]:
