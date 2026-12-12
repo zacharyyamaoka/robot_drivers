@@ -26,6 +26,13 @@ ServoDriver: 14 pass, 1 fail
 ```
 <!-- --8<-- [end:failing-driver] -->
 
+```mermaid
+flowchart LR
+  lazy[LazyServo: ignores every command] --> check[check ServoDriver]
+  check --> report([ServoDriver: 14 pass, 1 fail])
+  report --> why([command: after 300 ticks the servo is 5.730 deg from a 5.73 deg step])
+```
+
 ## Read why it failed
 
 Each failure carries the reason, in the words of the check that failed:

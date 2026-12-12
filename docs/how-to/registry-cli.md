@@ -1,5 +1,16 @@
 # Read the registry
 
+```mermaid
+flowchart LR
+  tomls[(~/*/robot-driver.toml)] --> cli[robot-drivers]
+  cli --> status[status: last ledger]
+  cli --> run[status --run: run each driver's rulers]
+  cli --> check[check: exit 1 on a wrong declaration]
+  cli --> match[match / add: which driver claims a plugged device]
+  run --> ledger[(docs/registry/ledger.json)]
+  status --> ledger
+```
+
 ```text
 robot-drivers status                                  # the last ledger, one block per driver
 robot-drivers status --json                           # the ledger itself (docs/registry/ledger.json)

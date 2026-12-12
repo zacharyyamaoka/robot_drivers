@@ -50,7 +50,9 @@ as `ServoDriver.__contract__`. Nothing else declares the contract, so the two ca
 
 === "Source"
 
-    <!-- source-of: robot_drivers.driver_type.contract_of_protocol -->
+    ```python title="src/robot_drivers/driver_type.py" linenums="153"
+    --8<-- "src/robot_drivers/driver_type.py:153:163"
+    ```
 
 **Utilities are plain methods on the protocol.** `driver.identify()` is `driver.run("identify")`. robot_models'
 `PartBase` gives every driver built on it `check_comms()`, `reboot()` and `identify()`, each dispatching through

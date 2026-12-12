@@ -11,6 +11,16 @@ knows what will happen before it runs:
 | `interrupts` | drops the stream for a moment | `reboot` on a servo or camera; a camera's `identify` (snapshot) |
 | `moves` | moves the part | a servo's `identify` (wiggles ±5°) |
 
+```mermaid
+flowchart LR
+  driver[A driver] --> list[driver.utilities]
+  list --> effect{Side effect}
+  effect -->|query| run[driver.run name]
+  effect -->|changes, interrupts, moves| person[A person or RobotDx confirms first]
+  person --> run
+  run --> result([UtilityResult])
+```
+
 ## See what a driver offers
 
 ```python

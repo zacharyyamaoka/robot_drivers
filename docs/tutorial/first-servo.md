@@ -12,6 +12,15 @@ Every block on this page runs, in order, in one Python session, and prints exact
 uv run --project /home/bam/robot_drivers python
 ```
 
+```mermaid
+flowchart LR
+  servo[GenericServoDriver hinge] --> read[read: ServoState]
+  servo --> command[command: ServoCommand]
+  servo --> settings[settings and configure]
+  servo --> utilities[utilities and run]
+  servo --> check[check ServoDriver: the suite every servo driver faces]
+```
+
 ## Make a driver and read it
 
 ```python
@@ -123,7 +132,7 @@ True Identify (wiggle): done 0.500 rad
 ```
 
 `servo.identify()` is `servo.run("identify")`: RobotDx and the like_keras components call `run()`, you can call
-either. The wiggle ends where it started (0.5 rad), which the conformance suite checks to within 1°.
+either. The wiggle ends where it started (28.6°, 0.5 rad), which the conformance suite checks to within 1°.
 
 ## Health and closing
 

@@ -103,11 +103,11 @@ ServoDriver: 15 pass, 0 fail
 | Part | Kind | Used for |
 |---|---|---|
 | [driver-computer](https://zacharyyamaoka.github.io/driver-computer/) | ours | dependency |
-| [driver-iot-relay](https://zacharyyamaoka.github.io/driver-iot-relay/) | ours | SWITCH_LIGHT, SWITCH_PAGE, the conformance suite, the D1 ladder and the D3 component (PEP 0003) |
+| [driver-iot-relay](https://zacharyyamaoka.github.io/driver_iot_relay/) | ours | SWITCH_LIGHT, SWITCH_PAGE, the conformance suite, the D1 ladder and the D3 component (PEP 0003) |
 | [driver-moteus](https://zacharyyamaoka.github.io/driver_moteus/) | ours | dependency |
-| [driver-obsbot](https://zacharyyamaoka.github.io/driver_obsbot/) | ours | dependency |
-| [driver-realsense](https://zacharyyamaoka.github.io/driver_realsense/) | ours | dependency |
-| [robot-components](https://zacharyyamaoka.github.io/robot_components/) | ours | `dev` group |
+| [driver-obsbot](https://zacharyyamaoka.github.io/driver_obsbot/) | ours | the part outsides (CAMERA_RGB) and the shared driver contract, since robot_models PEP 0014 |
+| [driver-realsense](https://zacharyyamaoka.github.io/driver_realsense/) | ours | the CAMERA_RGBD outside, the shared driver contract and rulers, and the plugged-camera deployment |
+| [robot-components](https://zacharyyamaoka.github.io/robot_components/) | ours | the reference drivers (IdealServo) the quick start and tests run inside a component (dev only) |
 | [robot-diagnostics](https://zacharyyamaoka.github.io/robot_diagnostics/) | ours | `dev` group |
 | [sim2real](https://github.com/zacharyyamaoka/sim2real) | ours | `dev` group |
 <!-- /package-graph:used-by -->

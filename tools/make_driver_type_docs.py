@@ -82,7 +82,7 @@ CHECK_SUMMARY = {
     "dry_run": "every utility that is not a query dry-runs ok and changes nothing: settings, status, position",
     "reset": "runs `reboot`: the part comes back at its initial settings, online and reading",
     "identify": "`identify` answers ok; a servo ends within 1 deg of where it started",
-    "encoder_zero": "encoders only: moving `zero_offset` by +0.1 rad moves the reading by -0.1 rad",
+    "encoder_zero": "encoders only: moving `zero_offset` by +5.7° (0.1 rad) moves the reading by -5.7° (-0.1 rad)",
 }
 
 # Types that have a richer stock driver story: extra API blocks shown on their page.

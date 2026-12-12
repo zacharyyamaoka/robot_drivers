@@ -6,6 +6,15 @@ not get one.
 
 A new type is three things, as every type is: the protocol, a stock generic driver, and its place in the tests.
 
+```mermaid
+flowchart LR
+  protocol[1. Protocol with driver_type] --> generic[2. Stock generic driver]
+  generic --> check[check: 11 pass, 1 fail]
+  check --> rule[3. Read rule in conformance.py]
+  rule --> green[check: 12 pass, 0 fail]
+  green --> wire[4. Wire into the package and regenerate contracts]
+```
+
 ## 1. Declare the protocol
 
 One `typing.Protocol`, decorated with `@driver_type(part_type)` above `@runtime_checkable`. Type every call with

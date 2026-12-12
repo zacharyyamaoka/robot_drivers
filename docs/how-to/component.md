@@ -24,3 +24,11 @@ ServoComponent ('hinge',) ok
 `RgbdCameraComponent`, `ConveyorComponent`, `SwitchComponent`, `CanBusComponent`, ...); a type without one yet
 (gripper, encoder, compute, ...) gets robot_components.hardware's generated `part_component`. Nothing is
 re-implemented here.
+```mermaid
+flowchart LR
+  driver[A driver: GenericServoDriver] --> component[robot_components.component]
+  component --> wrapped[ServoComponent]
+  command([set_state: ServoCommand]) --> wrapped
+  wrapped --> out([current_state and diagnostics])
+```
+

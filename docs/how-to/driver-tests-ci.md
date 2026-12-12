@@ -4,6 +4,17 @@
 conformance suite on your twin, the twin on robot_models' standard model, the recorded-session replay, the D1 message
 round trip and the D3 protocol check. One test class does it.
 
+```mermaid
+flowchart LR
+  file[tests/test_driver.py: protocol, twin, optional fields] --> tests[DriverTests]
+  tests --> d2[D2 conformance on the twin]
+  tests --> inner[twin runs on the standard model]
+  tests --> replay[recorded-session replay]
+  tests --> d1[D1 message round trip]
+  tests --> d3[D3 protocol check]
+  d2 & inner & replay & d1 & d3 --> ci([pytest verdict on every push])
+```
+
 ## 1. One test file
 
 `tests/test_driver.py` in the driver repo. Set `protocol` and `twin`; add the fields your driver has (the full list is

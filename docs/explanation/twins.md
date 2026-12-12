@@ -39,7 +39,9 @@ sim-to-real check, by changing only what is in the slot.
 
 === "Source"
 
-    <!-- source-of: robot_drivers.ladder.model_is_standard -->
+    ```python title="src/robot_drivers/ladder.py" linenums="222"
+    --8<-- "src/robot_drivers/ladder.py:222:231"
+    ```
 
 ## The stock driver is the reference twin
 

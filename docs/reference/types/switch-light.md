@@ -92,7 +92,7 @@ Every `SwitchDriver` is judged by the same 17 checks (`robot_drivers.check(Switc
 | `dry_run` | every utility that is not a query dry-runs ok and changes nothing: settings, status, position | ✅ pass | [L389](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L389) |
 | `reset` | runs `reboot`: the part comes back at its initial settings, online and reading | — n/a: no positive supported setting to change, and the case names no change | [L413](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L413) |
 | `identify` | `identify` answers ok; a servo ends within 1 deg of where it started | ✅ pass | [L433](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L433) |
-| `encoder_zero` | encoders only: moving `zero_offset` by +0.1 rad moves the reading by -0.1 rad | — n/a: only an encoder has a zero offset | [L743](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L743) |
+| `encoder_zero` | encoders only: moving `zero_offset` by +5.7° (0.1 rad) moves the reading by -5.7° (-0.1 rad) | — n/a: only an encoder has a zero offset | [L743](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L743) |
 
 The rules only a `switch/light` gets, from `src/robot_drivers/conformance.py`:
 

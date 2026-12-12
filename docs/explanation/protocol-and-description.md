@@ -50,7 +50,9 @@ beside the protocol, and 9 of 16 protocols said less than their `Contract` did; 
 
 === "Source"
 
-    <!-- source-of: robot_drivers.driver_type.contract_of_protocol -->
+    ```python title="src/robot_drivers/driver_type.py" linenums="153"
+    --8<-- "src/robot_drivers/driver_type.py:153:163"
+    ```
 
 ```python
 from robot_drivers import ServoDriver, catalog

@@ -16,6 +16,13 @@ What a driver on `ActuatorBase` writes:
 | `_reset()` | come back at the stored settings (what `reboot()` runs) |
 | `_identify()` | show which physical part this is, harmlessly |
 
+```mermaid
+flowchart LR
+  toy[ToyServo on ActuatorBase: you write _read, _command, _settings, _apply, _reset, _identify] --> red[check: first try red]
+  red --> fix[fix what the failure names]
+  fix --> green[check: green]
+```
+
 ## First try: red
 
 ```python

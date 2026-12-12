@@ -3,6 +3,16 @@
 What goes in, what comes out, and what it refuses. Anything a caller may rely on is written here; anything not
 written here may change.
 
+```mermaid
+flowchart LR
+  driver([A driver: any object answering one part type's protocol]) --> rulers[DriverRulers D0-D3]
+  spec([A DriverSpec: contract, twin factory, replay, inner model, codec]) --> rulers
+  rulers --> verdict([A verdict per rung])
+  spec --> component([A component built by robot_components])
+  spec --> ledger([A ledger row: robot-drivers status])
+  rulers -.-> refused{{Refuses: no twin backend, twin off the standard model, lossy codec, moving a real part}}
+```
+
 ## In
 
 - A **driver**: any object answering one part type's protocol (`robot_drivers.Servo`, `Camera`, ...): `read()`,

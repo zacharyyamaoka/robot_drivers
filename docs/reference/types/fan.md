@@ -94,7 +94,7 @@ Every `FanDriver` is judged by the same 17 checks (`robot_drivers.check(FanDrive
 | `dry_run` | every utility that is not a query dry-runs ok and changes nothing: settings, status, position | ✅ pass | [L389](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L389) |
 | `reset` | runs `reboot`: the part comes back at its initial settings, online and reading | ✅ pass | [L413](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L413) |
 | `identify` | `identify` answers ok; a servo ends within 1 deg of where it started | — n/a: fan has no harmless way to show itself: no identify (RobotDx's rule) | [L433](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L433) |
-| `encoder_zero` | encoders only: moving `zero_offset` by +0.1 rad moves the reading by -0.1 rad | — n/a: only an encoder has a zero offset | [L743](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L743) |
+| `encoder_zero` | encoders only: moving `zero_offset` by +5.7° (0.1 rad) moves the reading by -5.7° (-0.1 rad) | — n/a: only an encoder has a zero offset | [L743](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L743) |
 
 The rules only a `fan` gets, from `src/robot_drivers/conformance.py`:
 

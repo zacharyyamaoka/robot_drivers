@@ -23,6 +23,15 @@ the same robot_models physics on its twin backend; custom models you can do manu
 `docs/research/driver-utilities-2026-12-11.md` (startup, open_console, the CAN bus's scan_ids / stop_all, the servo's
 clear_faults / set_zero).
 
+## Options
+
+The alternatives this record itself names as lost (each is spelled out under the Decision item it belongs to):
+
+- Rename the class inside robot_models now, instead of aliasing `Contract` as `DriverDescription` here.
+- Keep only `FocDriver`, instead of a per-type twin seam (`ServoTwin`, `CameraTwin`).
+- Required utilities; new check columns; `startup` / `open_console` as methods on all sixteen protocols, instead of
+  optional utilities declared on the protocol.
+
 ## Decision
 
 1. **`describe(protocol) -> DriverDescription`.** `DriverDescription` is robot_models' `Contract` under that name

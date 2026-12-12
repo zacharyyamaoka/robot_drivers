@@ -96,7 +96,7 @@ ServoDriver: 15 pass, 0 fail
 
 The PD loop holds the pendulum 0.33° short of the target, the steady error gravity leaves a proportional loop: real
 physics, judged by the same suite. Make the load heavy enough and the textbook loop can no longer hold the servo
-command rule's tolerance (25 % of a 0.1 rad step):
+command rule's tolerance (25 % of a 5.7° (0.1 rad) step):
 
 ```python
 report = check(ServoDriver, lambda: GenericServoDriver("hinge", model=Pendulum(gravity_nm=10.0)))

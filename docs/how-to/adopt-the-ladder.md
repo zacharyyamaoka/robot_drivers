@@ -43,3 +43,14 @@ What runs: D2 (conformance on the twin, the replay, a doctored recording and a d
 standard model, D1 once `messages` is declared, D3 (the twin satisfies its part type's Protocol, `robot_components.driver_protocols`; the last driver rung). D0 needs
 the device and skips, saying so. The component and RobotDx are judged in robot_components (`ComponentRulers`, C0-C2),
 not here.
+```mermaid
+flowchart LR
+  spec[1. DriverSpec] --> rulers[2. DriverRulers test class]
+  rulers --> toml[3. robot-driver.toml]
+  toml --> registry[robot-drivers registry]
+  rulers --> d2[D2 conformance, replay, doctored recording]
+  rulers --> d1[D1 codec, once messages is declared]
+  rulers --> d3[D3 protocol check]
+  rulers -.-> d0[D0 needs the device and skips, saying so]
+```
+

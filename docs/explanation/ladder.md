@@ -23,7 +23,9 @@ flowchart LR
 
 === "Source"
 
-    <!-- source-of: robot_drivers.ladder.LEVELS -->
+    ```python title="src/robot_drivers/ladder.py" linenums="60"
+    --8<-- "src/robot_drivers/ladder.py:60:77"
+    ```
 
 ## Why these rungs
 
