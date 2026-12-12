@@ -1382,6 +1382,7 @@ dev = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "pygments", specifier = ">=2.17" },
     { name = "pytest", specifier = ">=8" },
+    { name = "robot-drivers", editable = "/home/bam/robot_drivers" },
     { name = "robot-models-lib", editable = "/home/bam/robot_models" },
 ]
 docs = [
@@ -1394,7 +1395,6 @@ docs = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=0.29" },
     { name = "pillow", specifier = ">=11" },
 ]
-drivers = [{ name = "robot-drivers", editable = "/home/bam/robot_drivers" }]
 
 [[package]]
 name = "robot-diagnostics"
@@ -1424,6 +1424,7 @@ dev = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "pygments", specifier = ">=2.17" },
     { name = "pytest", specifier = ">=8" },
+    { name = "robot-drivers", marker = "python_full_version >= '3.12'", editable = "/home/bam/robot_drivers" },
     { name = "robot-models-lib", marker = "python_full_version >= '3.12'", editable = "/home/bam/robot_models" },
 ]
 docs = [
@@ -1499,7 +1500,7 @@ docs = [
 
 [[package]]
 name = "robot-models-lib"
-version = "0.12.0"
+version = "0.13.0"
 source = { editable = "/home/bam/robot_models" }
 dependencies = [
     { name = "numpy" },
@@ -1536,7 +1537,7 @@ docs = [
 
 [[package]]
 name = "robot-msgs"
-version = "0.36.0"
+version = "0.37.0"
 source = { editable = "/home/bam/robot_msgs" }
 dependencies = [
     { name = "dataclass-values" },

@@ -13,14 +13,14 @@ recorded to replay (a vendor driver that extends it brings its own).
 
 from __future__ import annotations
 
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_drivers.camera import CAMERA_RGBD
 from robot_models.interfaces.camera_model import camera_model_part
 from robot_drivers.driver_spec import DriverSpec
 from robot_drivers.generic import GenericCamera, GenericFOCDriver
 from robot_models.interfaces.joint_model import joint_model_part
-from robot_drivers.servo import SERVO, ServoSettings
+from robot_drivers.servo import SERVO, ServoConfig
 from robot_models.joint_model import RigidJointModel
 from robot_models.sensors.camera_model import IdealScene, PinholeCameraModel
 
@@ -43,7 +43,7 @@ SERVO_SPEC = DriverSpec(
     name="generic servo",
     contract=SERVO,
     parts={"twin": lambda: GenericFOCDriver("hinge", model=rigid_hinge())},
-    refused=ServoSettings(max_effort=20.0),  # above the board's effort_limit (10 N.m): refused, never clamped
+    refused=ServoConfig(max_effort=20.0),  # above the board's effort_limit (10 N.m): refused, never clamped
     inner=rigid_hinge,
     software_only=SOFTWARE_ONLY,
 )
@@ -52,7 +52,7 @@ CAMERA_SPEC = DriverSpec(
     name="generic rgbd camera",
     contract=CAMERA_RGBD,
     parts={"twin": lambda: GenericCamera("front", model=ideal_lens(), kind="rgbd")},
-    refused=CameraSettings(exposure_time=1.0),  # above max_exposure_time (0.1 s)
+    refused=CameraConfig(exposure_time=1.0),  # above max_exposure_time (0.1 s)
     inner=ideal_lens,
     software_only=SOFTWARE_ONLY,
 )

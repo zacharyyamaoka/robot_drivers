@@ -1,14 +1,14 @@
 """The CAN bus's outside: a CAN / CAN-FD adapter's bus (an mjbots fdcanusb, a pi3hat bus) read like every other part.
 
     from robot_drivers.can_bus import GenericCanBusDriver
-    from robot_msgs.control import CanBusSettings
+    from robot_msgs.control import CanBusConfig
     bus = GenericCanBusDriver("can0")
     status = bus.read()                                  # CanBusStatus: state, frame/error counts, bitrates, adapter
     status.state                                         # "active" / "warning" / "passive" / "bus_off"
-    bus.configure(CanBusSettings(nominal_bitrate=5e5))   # the settings as they read back
+    bus.configure(CanBusConfig(nominal_bitrate=5e5))   # the settings as they read back
     bus.reboot()                                         # UtilityResult: the controller restarts, back to active
 
-Sensor-like: `read()` returns robot_msgs `CanBusStatus`, `settings()` robot_msgs `CanBusSettings`, and there is no
+Sensor-like: `read()` returns robot_msgs `CanBusStatus`, `settings()` robot_msgs `CanBusConfig`, and there is no
 `command()`. Frames on the bus are the servos' business (each servo part owns its own traffic); this part reports the
 bus they share.
 
@@ -26,9 +26,9 @@ from __future__ import annotations
 
 from typing import Any, Protocol, runtime_checkable
 
-# WHY robot_msgs' messages, re-exported here (as ServoSettings): like_keras records and transports only robot_msgs
+# WHY robot_msgs' messages, re-exported here (as ServoConfig): like_keras records and transports only robot_msgs
 # messages, so the part, the component and the recording carry one dataclass.
-from robot_msgs.control import CAN_BUS_STATES, CanBusSettings, CanBusStatus, DeviceAddress, address_key
+from robot_msgs.control import CAN_BUS_STATES, CanBusConfig, CanBusStatus, DeviceAddress, address_key
 from robot_msgs.std import Header
 
 from robot_models.interfaces.base import PartBase
@@ -58,13 +58,13 @@ def bus_state(tx_error_count: int, rx_error_count: int) -> str:
 @driver_type("can_bus", page=CAN_BUS_PAGE)
 @runtime_checkable
 class CanBusDriver(Part, Protocol):
-    """Anything that reports a CAN / CAN-FD adapter's bus: `CanBusStatus` out, `CanBusSettings`, no command."""
+    """Anything that reports a CAN / CAN-FD adapter's bus: `CanBusStatus` out, `CanBusConfig`, no command."""
 
     def read(self) -> CanBusStatus: ...
 
-    def settings(self) -> CanBusSettings: ...
+    def settings(self) -> CanBusConfig: ...
 
-    def configure(self, changes: CanBusSettings) -> CanBusSettings: ...
+    def configure(self, changes: CanBusConfig) -> CanBusConfig: ...
 
     @utility(title="Check communication", effect="query",
              summary="ask the adapter for its bus status once and report how fast it answered")
@@ -98,7 +98,7 @@ class GenericCanBusDriver(PartBase):
     settings, counters cleared, back to active. Refuses an arbitration bitrate above 1 Mbit/s (ISO 11898-1's ceiling)
     and a data bitrate slower than arbitration."""
 
-    settings_type = CanBusSettings
+    settings_type = CanBusConfig
     UTILITIES = UTILITIES
 
     def __init__(self, name: str = "can0", *, adapter: DeviceAddress | None = None, frame_rate_hz: float = 1000.0,
@@ -130,8 +130,8 @@ class GenericCanBusDriver(PartBase):
         self._tx_errors += self.tx_errors_per_read  # WHY after: the first read sees a clean bus
         return status
 
-    def _settings(self) -> CanBusSettings:
-        return CanBusSettings(**self._live)
+    def _settings(self) -> CanBusConfig:
+        return CanBusConfig(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         wanted = {**self._live, **changes}
@@ -150,9 +150,11 @@ class GenericCanBusDriver(PartBase):
         return {"adapter": address_key(self.adapter) if self.adapter is not None else "", "name": self.name}
 
 
-__getattr__ = renamed(__name__, {"CanBus": "CanBusDriver", "IdealCanBus": "GenericCanBusDriver"}, globals())
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"CanBusSettings": ("CanBusConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "CanBus": "CanBusDriver", "IdealCanBus": "GenericCanBusDriver"}, globals())
 
 __all__ = [
-    "BUS_OFF_COUNT", "CAN_BUS", "CAN_BUS_STATES", "CanBusDriver", "CanBusSettings", "CanBusStatus", "GenericCanBusDriver",
+    "BUS_OFF_COUNT", "CAN_BUS", "CAN_BUS_STATES", "CanBusDriver", "CanBusConfig", "CanBusStatus", "GenericCanBusDriver",
     "PASSIVE_COUNT", "UTILITIES", "WARNING_COUNT", "bus_state",
 ]

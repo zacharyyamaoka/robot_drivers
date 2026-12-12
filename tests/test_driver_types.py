@@ -10,7 +10,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 import pytest
-from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 
 import robot_drivers
 from robot_drivers import (
@@ -57,7 +57,7 @@ def test_a_utility_must_return_utility_result_and_a_read_must_be_concrete():
         class _BadUtility(Part, Protocol):
             def read(self) -> ServoState: ...
 
-            def settings(self) -> ServoSettings: ...
+            def settings(self) -> ServoConfig: ...
 
             @utility(title="Check communication", effect="query", summary="read once")
             def check_comms(self) -> None: ...

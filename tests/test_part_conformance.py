@@ -19,15 +19,15 @@ import pytest
 from dataclass_values import Value
 from robot_msgs.control import HardwareInterface, JointTable, Servo, ServoState
 from robot_msgs.robot import RobotConfig
-from robot_msgs.sensor import CameraSettings, Image
+from robot_msgs.sensor import CameraConfig, Image
 
-from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, COMPUTE, CONTRACTS, CONVEYOR, ENCODER, GRIPPER, SERVO, Camera, ComputerSettings, Conveyor, ConveyorSettings, Encoder, EncoderSettings, Gripper, GripperSettings, HardwareInterfaceServo, IdealCamera, IdealComputer, IdealConveyor, IdealEncoder, IdealGripper, IdealServo, ServoConveyor, ServoEncoder, ServoGripper, ServoSettings
+from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, COMPUTE, CONTRACTS, CONVEYOR, ENCODER, GRIPPER, SERVO, Camera, ComputerConfig, Conveyor, ConveyorConfig, Encoder, EncoderConfig, Gripper, GripperConfig, HardwareInterfaceServo, IdealCamera, IdealComputer, IdealConveyor, IdealEncoder, IdealGripper, IdealServo, ServoConveyor, ServoEncoder, ServoGripper, ServoConfig
 from robot_models.interfaces import Utility
 from robot_drivers.computer_parts import CPU, COMPUTER_PARTS, DISK, FAN, GPU, MEMORY, NETWORK_INTERFACE
 from robot_drivers.ideal import IdealCpu, IdealDisk, IdealFan, IdealGpu, IdealMemory, IdealNetworkInterface
 from robot_drivers.conformance import Case, checks, run_case
-from robot_drivers.can_bus import CAN_BUS, CanBusSettings, IdealCanBus
-from robot_drivers.switch import SWITCH_LIGHT, SwitchSettings
+from robot_drivers.can_bus import CAN_BUS, CanBusConfig, IdealCanBus
+from robot_drivers.switch import SWITCH_LIGHT, SwitchConfig
 from robot_drivers.ideal import IdealSwitch
 
 # ---------------------------------------------------------------------------------------------------- a robot_msgs loopback
@@ -80,30 +80,30 @@ def loopback_servo(**cfg) -> HardwareInterfaceServo:
 
 CASES = [
     Case("ideal servo", SERVO, lambda: IdealServo("hinge")),
-    Case("HardwareInterface servo (robot_msgs loopback)", SERVO, loopback_servo, refused=ServoSettings(max_effort=9.0)),
+    Case("HardwareInterface servo (robot_msgs loopback)", SERVO, loopback_servo, refused=ServoConfig(max_effort=9.0)),
     Case("ideal rgb camera", CAMERA_RGB, lambda: IdealCamera("front", "rgb")),
     Case("ideal rgbd camera", CAMERA_RGBD, lambda: IdealCamera("wrist", "rgbd")),
     Case("ideal hyperspectral camera", CAMERA_HYPERSPECTRAL, lambda: IdealCamera("line", "hyperspectral")),
-    Case("ideal gripper", GRIPPER, lambda: IdealGripper("claw"), refused=GripperSettings(max_effort=1e6)),
+    Case("ideal gripper", GRIPPER, lambda: IdealGripper("claw"), refused=GripperConfig(max_effort=1e6)),
     Case("gripper on a servo (loopback)", GRIPPER,
          lambda: ServoGripper(loopback_servo(initial_rad=0.5), name="claw", jaw_reach_m=0.06)),
-    Case("ideal conveyor", CONVEYOR, lambda: IdealConveyor("belt"), refused=ConveyorSettings(max_speed=100.0)),
+    Case("ideal conveyor", CONVEYOR, lambda: IdealConveyor("belt"), refused=ConveyorConfig(max_speed=100.0)),
     Case("conveyor on a servo (ideal drum)", CONVEYOR, lambda: ServoConveyor(IdealServo("drum"), name="belt", drum_radius_m=0.1),
-         refused=ConveyorSettings(max_speed=100.0)),
-    Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft"), refused=EncoderSettings(filter_bandwidth=1e6)),
+         refused=ConveyorConfig(max_speed=100.0)),
+    Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft"), refused=EncoderConfig(filter_bandwidth=1e6)),
     Case("encoder on a servo (loopback)", ENCODER, lambda: ServoEncoder(loopback_servo(), name="shaft"),
-         change=EncoderSettings(zero_offset=0.2)),
-    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ComputerSettings(sample_period=1e6)),
+         change=EncoderConfig(zero_offset=0.2)),
+    Case("ideal computer", COMPUTE, lambda: IdealComputer("host"), refused=ComputerConfig(sample_period=1e6)),
     # a computer's own parts, each its own part type (Zach, 2026-12-10; docs/peps/0010)
     Case("ideal cpu", CPU, lambda: IdealCpu(), refused=CPU.settings_type(sample_period=1e6)),
     Case("ideal memory", MEMORY, lambda: IdealMemory(), refused=MEMORY.settings_type(sample_period=1e6)),
     Case("ideal gpu", GPU, lambda: IdealGpu(), refused=GPU.settings_type(sample_period=1e6)),
     Case("ideal fan", FAN, lambda: IdealFan(), refused=FAN.settings_type(sample_period=1e6)),
     Case("ideal disk", DISK, lambda: IdealDisk(), refused=DISK.settings_type(sample_period=1e6)),
-    Case("ideal can bus", CAN_BUS, lambda: IdealCanBus("can0"), refused=CanBusSettings(nominal_bitrate=2e6)),
+    Case("ideal can bus", CAN_BUS, lambda: IdealCanBus("can0"), refused=CanBusConfig(nominal_bitrate=2e6)),
     Case("ideal network interface", NETWORK_INTERFACE, lambda: IdealNetworkInterface(), refused=NETWORK_INTERFACE.settings_type(sample_period=1e6)),
-    Case("ideal switch (light)", SWITCH_LIGHT, lambda: IdealSwitch("lamps"), change=SwitchSettings(watchdog_timeout=10.0),
-         refused=SwitchSettings(watchdog_timeout=0.5)),
+    Case("ideal switch (light)", SWITCH_LIGHT, lambda: IdealSwitch("lamps"), change=SwitchConfig(watchdog_timeout=10.0),
+         refused=SwitchConfig(watchdog_timeout=0.5)),
 ]
 _READ_ONLY = {"compute", *COMPUTER_PARTS}
 # WHY these and only these are n/a: an encoder has no harmless way to show itself (RobotDx: no identify) and takes no
@@ -132,7 +132,7 @@ def test_every_contract_has_a_case_and_the_cameras_share_one_outside() -> None:
     # WHY one protocol per kind over one shared outside (docs/peps/0008): each kind's protocol names its frame; every
     # one is a `Camera` (now CameraDriver), the calls they all share.
     assert all(Camera in c.protocol.__mro__ for c in cameras) and len({c.protocol for c in cameras}) == 3
-    assert {c.settings_type for c in cameras} == {CameraSettings}
+    assert {c.settings_type for c in cameras} == {CameraConfig}
     assert {c.calls for c in cameras} == {CAMERA_RGB.calls} and len({c.read_type for c in cameras}) == 3
     assert {CONVEYOR.protocol, ENCODER.protocol, GRIPPER.protocol} == {Conveyor, Encoder, Gripper}
 
@@ -212,14 +212,14 @@ MUTANTS = [
     (Case("camera that starts a thread", CAMERA_RGB, lambda: _Threaded("front", "rgb")), "no_threads"),
     (Case("rgb camera with a depth frame", CAMERA_RGB, lambda: _WrongFrame("front", "rgb")), "read"),
     (Case("gripper that clamps a refused setting", GRIPPER, lambda: _SilentRefusal("claw"),
-          refused=GripperSettings(max_effort=1e6)), "configure_refuses"),
+          refused=GripperConfig(max_effort=1e6)), "configure_refuses"),
     (Case("conveyor without identify", CONVEYOR, lambda: _NoIdentify("belt")), "utilities"),
     (Case("dry run that moves", SERVO, lambda: _DryRunMoves("hinge")), "dry_run"),
     (Case("encoder with a command", ENCODER, lambda: _CommandOnSensor("shaft")), "surface"),
     (Case("zero offset with the wrong sign", ENCODER, lambda: _ZeroWrongSign("shaft")), "encoder_zero"),
     (Case("cpu with loads above 100 %", CPU, lambda: _OverloadedCpu(), refused=CPU.settings_type(sample_period=1e6)), "read"),
     (Case("computer with a filesystem fuller than full", COMPUTE, lambda: _OverfullComputer("host"),
-          refused=ComputerSettings(sample_period=1e6)), "read"),
+          refused=ComputerConfig(sample_period=1e6)), "read"),
 ]
 
 
@@ -245,16 +245,16 @@ def test_the_suite_never_acts_on_a_real_part() -> None:
         assert outcomes[name] == "n/a", (name, outcomes[name])
 
 
-def test_servo_settings_are_robot_msgs_message_so_they_have_a_wire_layout() -> None:
+def test_servo_config_is_robot_msgs_message_so_they_have_a_wire_layout() -> None:
     # WHY (robotparts PEP 0010 §6 `component.wire`): a servo's settings/configure ports carry the contract's settings type,
     # and only a robot_msgs message has a wire layout the like_keras DataRecorder can record.
     from robot_msgs import Msg
-    from robot_msgs.control import ServoSettings as MsgServoSettings
+    from robot_msgs.control import ServoConfig as MsgServoSettings
 
-    assert ServoSettings is MsgServoSettings and SERVO.settings_type is MsgServoSettings and issubclass(ServoSettings, Msg)
+    assert ServoConfig is MsgServoSettings and SERVO.settings_type is MsgServoSettings and issubclass(ServoConfig, Msg)
     servo = IdealServo("hinge")
-    read_back = servo.configure(ServoSettings(max_effort=2.0))
+    read_back = servo.configure(ServoConfig(max_effort=2.0))
     assert isinstance(read_back, MsgServoSettings) and read_back.max_effort == 2.0
     assert type(read_back).from_dict(read_back.to_dict()) == read_back
     with pytest.raises(ValueError, match="must be finite and > 0"):
-        ServoSettings(max_velocity=0.0)
+        ServoConfig(max_velocity=0.0)

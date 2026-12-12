@@ -11,7 +11,8 @@ requires-python = ">=3.12"
 # WHY robot-models-lib (Zach, 2026-12-10, "we use the types from robot models"): the shared contract vocabulary
 # (robot_models.interfaces.core), the inner contracts a firmware twin pushes through (JOINT_MODEL, CAMERA_MODEL) and the
 # M0 models the Ideal parts drive. robot_models never imports robot_drivers (docs/peps/0001); robot-msgs is every message.
-dependencies = ["robot-models-lib>=0.11.0", "robot-msgs>=0.35.0", "numpy>=1.26"]
+# WHY robot-msgs >= 0.37.0: the settings types are robot_msgs' *Config names (Settings -> Config, 0.37.0).
+dependencies = ["robot-models-lib>=0.11.0", "robot-msgs>=0.37.0", "numpy>=1.26"]
 
 [project.optional-dependencies]
 # WHY robot-components (Zach, 2026-12-10: "robot_drivers may know about like_keras ... gets the wrapping from

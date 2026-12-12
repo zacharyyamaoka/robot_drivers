@@ -18,7 +18,7 @@ sits in, is RobotDx's connection tree, discovered; a contract or a page never en
 name, board, uptime, load average, clock, filesystems) are COMPUTE's (`interfaces.compute`).
 
 Each part is read-only: no `command()`, no `identify`; utilities check_comms and reboot (the reader, never the hardware);
-settings are the reader's own (`ReaderSettings`' one field, `sample_period`; a subclass per contract: `CpuSettings`, ...). Units as `interfaces.compute`: B, B/s, bit/s, Hz,
+settings are the reader's own (`ReaderConfig`' one field, `sample_period`; a subclass per contract: `CpuConfig`, ...). Units as `interfaces.compute`: B, B/s, bit/s, Hz,
 W, s, degC, %, rpm; a field a reader cannot read on this host is None, never a made-up 0.
 """
 
@@ -29,9 +29,10 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 from robot_msgs import Msg
+from robot_msgs._core import alias_name
 from robot_msgs.std import Header
 
-from robot_drivers.compute import UTILITIES, ReaderSettings, ReaderUtilities, _array, _numbers, _set, _texts
+from robot_drivers.compute import UTILITIES, ReaderConfig, ReaderUtilities, _array, _numbers, _set, _texts
 from robot_models.interfaces.core import Contract, Part
 from robot_drivers._renames import renamed
 from robot_drivers.driver_type import driver_type
@@ -208,36 +209,36 @@ class NetworkInterfaceState(Msg):
 
 
 # ---------------------------------------------------------------------------------------------------- the settings
-# Each the reader's own (`ReaderSettings`: sample_period), one class per contract so a part's contract is told from its type.
+# Each the reader's own (`ReaderConfig`: sample_period), one class per contract so a part's contract is told from its type.
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class CpuSettings(ReaderSettings):
+class CpuConfig(ReaderConfig):
     """CPU's settings: the reader's."""
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class MemorySettings(ReaderSettings):
+class MemoryConfig(ReaderConfig):
     """MEMORY's settings: the reader's."""
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class GpuSettings(ReaderSettings):
+class GpuConfig(ReaderConfig):
     """GPU's settings: the reader's."""
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class FanSettings(ReaderSettings):
+class FanConfig(ReaderConfig):
     """FAN's settings: the reader's."""
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class DiskSettings(ReaderSettings):
+class DiskConfig(ReaderConfig):
     """DISK's settings: the reader's."""
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class NetworkInterfaceSettings(ReaderSettings):
+class NetworkInterfaceConfig(ReaderConfig):
     """NETWORK_INTERFACE's settings: the reader's."""
 
 
@@ -253,9 +254,9 @@ class NetworkInterfaceSettings(ReaderSettings):
 class CpuDriver(ReaderUtilities, Protocol):
     def read(self) -> CpuState: ...
 
-    def settings(self) -> CpuSettings: ...
+    def settings(self) -> CpuConfig: ...
 
-    def configure(self, changes: CpuSettings) -> CpuSettings: ...
+    def configure(self, changes: CpuConfig) -> CpuConfig: ...
 
 
 @driver_type("memory", page=MEMORY_PAGE)
@@ -263,9 +264,9 @@ class CpuDriver(ReaderUtilities, Protocol):
 class MemoryDriver(ReaderUtilities, Protocol):
     def read(self) -> MemoryState: ...
 
-    def settings(self) -> MemorySettings: ...
+    def settings(self) -> MemoryConfig: ...
 
-    def configure(self, changes: MemorySettings) -> MemorySettings: ...
+    def configure(self, changes: MemoryConfig) -> MemoryConfig: ...
 
 
 @driver_type("gpu", page=GPU_PAGE)
@@ -273,9 +274,9 @@ class MemoryDriver(ReaderUtilities, Protocol):
 class GpuDriver(ReaderUtilities, Protocol):
     def read(self) -> GpuState: ...
 
-    def settings(self) -> GpuSettings: ...
+    def settings(self) -> GpuConfig: ...
 
-    def configure(self, changes: GpuSettings) -> GpuSettings: ...
+    def configure(self, changes: GpuConfig) -> GpuConfig: ...
 
 
 @driver_type("fan", page=FAN_PAGE)
@@ -283,9 +284,9 @@ class GpuDriver(ReaderUtilities, Protocol):
 class FanDriver(ReaderUtilities, Protocol):
     def read(self) -> FanState: ...
 
-    def settings(self) -> FanSettings: ...
+    def settings(self) -> FanConfig: ...
 
-    def configure(self, changes: FanSettings) -> FanSettings: ...
+    def configure(self, changes: FanConfig) -> FanConfig: ...
 
 
 @driver_type("disk", page=DISK_PAGE)
@@ -293,9 +294,9 @@ class FanDriver(ReaderUtilities, Protocol):
 class DiskDriver(ReaderUtilities, Protocol):
     def read(self) -> DiskState: ...
 
-    def settings(self) -> DiskSettings: ...
+    def settings(self) -> DiskConfig: ...
 
-    def configure(self, changes: DiskSettings) -> DiskSettings: ...
+    def configure(self, changes: DiskConfig) -> DiskConfig: ...
 
 
 @driver_type("network_interface", page=NETWORK_INTERFACE_PAGE)
@@ -303,9 +304,9 @@ class DiskDriver(ReaderUtilities, Protocol):
 class NetworkInterfaceDriver(ReaderUtilities, Protocol):
     def read(self) -> NetworkInterfaceState: ...
 
-    def settings(self) -> NetworkInterfaceSettings: ...
+    def settings(self) -> NetworkInterfaceConfig: ...
 
-    def configure(self, changes: NetworkInterfaceSettings) -> NetworkInterfaceSettings: ...
+    def configure(self, changes: NetworkInterfaceConfig) -> NetworkInterfaceConfig: ...
 
 
 # ---------------------------------------------------------------------------------------------------- the contracts
@@ -320,13 +321,24 @@ NETWORK_INTERFACE = NetworkInterfaceDriver.__contract__
 COMPUTER_PARTS: dict[str, Contract] = {c.key: c for c in (CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE)}
 """Every computer-part contract by key: ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``, ``network_interface``."""
 
-__getattr__ = renamed(__name__, {"CpuPart": "CpuDriver", "MemoryPart": "MemoryDriver", "GpuPart": "GpuDriver",
+# WHY wire aliases (robot_msgs 0.37): recordings carry the old registry names ("robot_drivers.compute/ComputerSettings");
+# they still decode to the renamed class. That is data on disk: keep these even once the Python aliases go.
+alias_name(f"{__name__}/CpuSettings", CpuConfig.type_name)
+alias_name(f"{__name__}/MemorySettings", MemoryConfig.type_name)
+alias_name(f"{__name__}/GpuSettings", GpuConfig.type_name)
+alias_name(f"{__name__}/FanSettings", FanConfig.type_name)
+alias_name(f"{__name__}/DiskSettings", DiskConfig.type_name)
+alias_name(f"{__name__}/NetworkInterfaceSettings", NetworkInterfaceConfig.type_name)
+
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"CpuSettings": ("CpuConfig", "robot_msgs 0.37: Settings -> Config"), "MemorySettings": ("MemoryConfig", "robot_msgs 0.37: Settings -> Config"), "GpuSettings": ("GpuConfig", "robot_msgs 0.37: Settings -> Config"), "FanSettings": ("FanConfig", "robot_msgs 0.37: Settings -> Config"), "DiskSettings": ("DiskConfig", "robot_msgs 0.37: Settings -> Config"), "NetworkInterfaceSettings": ("NetworkInterfaceConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "CpuPart": "CpuDriver", "MemoryPart": "MemoryDriver", "GpuPart": "GpuDriver",
                                  "FanPart": "FanDriver", "DiskPart": "DiskDriver",
                                  "NetworkInterfacePart": "NetworkInterfaceDriver"}, globals())
 
 __all__ = [
-    "COMPUTER_PARTS", "CPU", "CpuDriver", "CpuSettings", "CpuState", "DISK", "DiskDriver", "DiskSettings", "DiskState",
-    "FAN", "FanDriver", "FanSettings", "FanState", "GPU", "GpuDriver", "GpuSettings", "GpuState", "MEMORY",
-    "MemoryDriver", "MemorySettings", "MemoryState", "NETWORK_INTERFACE", "NetworkInterfaceDriver",
-    "NetworkInterfaceSettings", "NetworkInterfaceState", "ReaderSettings", "UTILITIES",
+    "COMPUTER_PARTS", "CPU", "CpuDriver", "CpuConfig", "CpuState", "DISK", "DiskDriver", "DiskConfig", "DiskState",
+    "FAN", "FanDriver", "FanConfig", "FanState", "GPU", "GpuDriver", "GpuConfig", "GpuState", "MEMORY",
+    "MemoryDriver", "MemoryConfig", "MemoryState", "NETWORK_INTERFACE", "NetworkInterfaceDriver",
+    "NetworkInterfaceConfig", "NetworkInterfaceState", "ReaderConfig", "UTILITIES",
 ]

@@ -31,7 +31,7 @@ rate-limited target in one period; what `IdealServo` runs). Settings: max_effort
 max_velocity (the setpoint is rate-limited to it), watchdog_timeout (no fresh command for longer: zero effort, reported
 in `diagnostics()`); a configure above the driver's limits is refused (ValueError, PEP 0005), never clamped.
 
-The camera's firmware is the `CameraSettings` table (exposure_time, gain; frame_rate fixed) and the developing of the
+The camera's firmware is the `CameraConfig` table (exposure_time, gain; frame_rate fixed) and the developing of the
 model's linear float frame into what the device sends (rgb8 colour, 32FC1 depth): `GenericCamera`.
 """
 
@@ -45,7 +45,7 @@ from typing import Any, ClassVar
 import numpy as np
 from robot_msgs.control import JointCommand, ServoCommand, ServoState
 from robot_msgs.geometry import Pose
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraConfig, Image, RgbdFrame
 from robot_msgs.std import DiagnosticRecord, Header
 
 from robot_drivers import camera as _camera
@@ -53,7 +53,7 @@ from robot_drivers import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_drivers.camera import CAMERA_FRAMES
 from robot_drivers.foc import model_slot
-from robot_drivers.servo import ServoSettings
+from robot_drivers.servo import ServoConfig
 from robot_models.interfaces.signatures import InnerModel
 
 # WHY these defaults (an M0 joint of 0.01 kg.m^2, rigid's and the servo ladder's default inertia): kp = J w^2 and
@@ -85,7 +85,7 @@ class IdealLoop:
 
 
 @dataclass(frozen=True)
-class FirmwareSettings:
+class FirmwareConfig:
     """The board's settings table (SI). `watchdog_timeout` None: this firmware has no watchdog."""
 
     max_effort: float
@@ -108,7 +108,7 @@ class LatchedCommand:
 
 @dataclass(frozen=True)
 class FirmwareState:
-    settings: FirmwareSettings
+    settings: FirmwareConfig
     loop: PdLoop | IdealLoop
     command: LatchedCommand | None = None  # None: nothing commanded since power-up (or reset)
     setpoint_rad: float | None = None  # where the rate-limited position loop is now
@@ -281,7 +281,7 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
     `max_velocity` are the live settings, refused above `effort_limit` / `velocity_limit`; `watchdog_timeout` None
     gives a board without a watchdog (the setting then reads as unsupported)."""
 
-    settings_type = ServoSettings
+    settings_type = ServoConfig
     command_type = ServoCommand
     UTILITIES = _servo.UTILITIES
 
@@ -296,7 +296,7 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
         self.period_s, self.model_ticks = _period_of(self.inner, period_s)
         self.effort_limit, self.velocity_limit = float(effort_limit), float(velocity_limit)
         self.loop = loop if loop is not None else PdLoop()
-        self._stored = FirmwareSettings(float(max_effort), float(max_velocity),
+        self._stored = FirmwareConfig(float(max_effort), float(max_velocity),
                                         None if watchdog_timeout is None else float(watchdog_timeout))
         self._t = 0.0
         self.firmware = self._power_up()
@@ -341,9 +341,9 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
         return record
 
     # ---- settings
-    def _settings(self) -> ServoSettings:
+    def _settings(self) -> ServoConfig:
         table = self.firmware.settings
-        return ServoSettings(max_effort=table.max_effort, max_velocity=table.max_velocity,
+        return ServoConfig(max_effort=table.max_effort, max_velocity=table.max_velocity,
                              watchdog_timeout=table.watchdog_timeout)
 
     def _apply(self, changes: dict[str, Any]) -> None:
@@ -382,7 +382,7 @@ class GenericCamera(_TakesMappings, PartBase):
     fixed (a change is refused). A frame is stamped `frames / frame_rate + latency_s`, in `<name>_optical`. Exposure
     changes the pixels, never the depth."""
 
-    settings_type = CameraSettings
+    settings_type = CameraConfig
     UTILITIES = _camera.UTILITIES
     KINDS: ClassVar[tuple[str, ...]] = ("rgb", "rgbd")
 
@@ -402,7 +402,7 @@ class GenericCamera(_TakesMappings, PartBase):
 
     def _read(self) -> Any:
         self._frames += 1
-        exposure = CameraSettings(**self._live)
+        exposure = CameraConfig(**self._live)
         self.inner.push(exposure, self.pose, dt_s=self.period_s)
         physical = self.inner.read()
         if physical is None:
@@ -425,8 +425,8 @@ class GenericCamera(_TakesMappings, PartBase):
             return info
         return replace(info, header=replace(info.header, frame_id=frame_id))
 
-    def _settings(self) -> CameraSettings:
-        return CameraSettings(**self._live, frame_rate=1.0 / self.period_s)
+    def _settings(self) -> CameraConfig:
+        return CameraConfig(**self._live, frame_rate=1.0 / self.period_s)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if "frame_rate" in changes:
@@ -455,9 +455,15 @@ def __getattr__(name: str) -> Any:
         warnings.warn("robot_drivers.generic.GenericServo is GenericFOCDriver now (docs/peps/0004)", DeprecationWarning,
                       stacklevel=2)
         return GenericFOCDriver
+    if name == "FirmwareSettings":  # WHY (robot_msgs 0.37, Zach 2026-12-11): settings are configuration.
+        import warnings
+
+        warnings.warn("robot_drivers.generic.FirmwareSettings is FirmwareConfig now (robot_msgs 0.37: Settings -> Config)",
+                      DeprecationWarning, stacklevel=2)
+        return FirmwareConfig
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-__all__ = ["DEFAULT_KD_NM_S_RAD", "DEFAULT_KP_NM_RAD", "DEFAULT_WATCHDOG_TIMEOUT_S", "FirmwareSettings", "FirmwareState",
+__all__ = ["DEFAULT_KD_NM_S_RAD", "DEFAULT_KP_NM_RAD", "DEFAULT_WATCHDOG_TIMEOUT_S", "FirmwareConfig", "FirmwareState",
            "GenericCamera", "GenericFOCDriver", "IdealLoop", "LatchedCommand", "PdLoop", "configure", "develop_rgb8",
            "latch", "sense", "step"]

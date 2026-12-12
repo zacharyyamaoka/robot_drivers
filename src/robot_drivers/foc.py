@@ -9,7 +9,7 @@
 Zach, 2026-12-11: "All foc drivers are of the type FOC Driver and they have the same outside and inside contract.
 GenericFOCDriver is what it should kinda be called, it is just one possible implementation there."
 
-- **Outside**: the SERVO port (`robot_drivers.servo`): `ServoCommand` in, `ServoState` out, `ServoSettings`,
+- **Outside**: the SERVO port (`robot_drivers.servo`): `ServoCommand` in, `ServoState` out, `ServoConfig`,
   `diagnostics()`, the utilities (check_comms, reset, identify).
 - **Inside**: the `model` slot. A FOC driver's firmware pushes on its joint only through robot_models' one adapter,
   `InnerModel` (robot_models docs/peps/0013), built here by `model_slot`. Anything with the `joint_model` signature

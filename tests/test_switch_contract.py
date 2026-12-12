@@ -9,7 +9,7 @@ off". What must hold:
 - `contract_of` resolves an IdealSwitch to SWITCH_LIGHT, as it resolves an IdealCamera by its kind;
 - the watchdog switches it off after its timeout with no command; latched (0) never times out;
 - the twin runs on robot_models' standard switch model, and that model passes the inner-model checks;
-- D1: the type's standard messages are robot_msgs SwitchState, SwitchCommand, SwitchSettings, and a codec round trip
+- D1: the type's standard messages are robot_msgs SwitchState, SwitchCommand, SwitchConfig, and a codec round trip
   over them is judged like a servo's.
 
     cd ~/robot_drivers && uv run --project . --group dev pytest -q tests/test_switch_contract.py
@@ -20,7 +20,7 @@ from __future__ import annotations
 import dataclasses
 
 import pytest
-from robot_msgs.control import SwitchCommand, SwitchSettings, SwitchState
+from robot_msgs.control import SwitchCommand, SwitchConfig, SwitchState
 
 from robot_drivers import CONTRACTS, SWITCH_LIGHT, IdealSwitch, Switch
 from robot_drivers.by_type import CONTRACT_BY_TYPE
@@ -33,7 +33,7 @@ from robot_models.interfaces import SWITCH_MODEL
 from robot_models.interfaces.signatures import SteppedSwitch, switch_model
 
 CASE = Case("ideal switch (light)", SWITCH_LIGHT, lambda: IdealSwitch("lamps"),
-            change=SwitchSettings(watchdog_timeout=10.0), refused=SwitchSettings(watchdog_timeout=0.5))
+            change=SwitchConfig(watchdog_timeout=10.0), refused=SwitchConfig(watchdog_timeout=0.5))
 NOT_APPLICABLE = {"camera_info", "encoder_zero"}
 
 
@@ -66,7 +66,7 @@ def test_the_outside_is_registered_and_resolved_by_kind() -> None:
     assert SWITCH_KINDS == ("light",)
     assert SWITCH_LIGHT.key == "switch/light" and CONTRACTS["switch/light"] is SWITCH_LIGHT
     assert (SWITCH_LIGHT.read_type, SWITCH_LIGHT.command_type, SWITCH_LIGHT.settings_type) == (
-        SwitchState, SwitchCommand, SwitchSettings)
+        SwitchState, SwitchCommand, SwitchConfig)
     assert SWITCH_LIGHT.utilities == ("check_comms", "reboot", "identify")  # WHY reboot: robot_models PEP 0016
     assert CONTRACT_BY_TYPE["light"] is SWITCH_LIGHT
     lamps = IdealSwitch("lamps")
@@ -91,7 +91,7 @@ def test_the_watchdog_turns_it_off_after_the_timeout_with_no_command() -> None:
 
 def test_a_watchdog_set_by_configure_is_honoured() -> None:
     lamps = IdealSwitch("lamps", period_s=0.5)
-    assert lamps.configure(SwitchSettings(watchdog_timeout=2.0)).watchdog_timeout == 2.0
+    assert lamps.configure(SwitchConfig(watchdog_timeout=2.0)).watchdog_timeout == 2.0
     lamps.command(SwitchCommand(name=("lamps",), on=True))
     assert [lamps.read().on for _ in range(5)] == [True, True, True, False, False]
 
@@ -117,7 +117,7 @@ def test_the_twin_runs_on_robot_models_standard_switch_model() -> None:
 
 def test_the_standard_switch_model_passes_the_inner_model_checks() -> None:
     case = ModelCase("robot_models SteppedSwitch", switch_model,
-                     lambda: SteppedSwitch(switching=SwitchSettings(watchdog_timeout=10.0), name="lamps"), dt_s=0.01)
+                     lambda: SteppedSwitch(switching=SwitchConfig(watchdog_timeout=10.0), name="lamps"), dt_s=0.01)
     outcomes = {o.check: (o.result, o.detail) for o in run_model_case(case)}
     assert all(result == "pass" for result, _ in outcomes.values()), outcomes
 
@@ -135,12 +135,12 @@ def _from_vendor(vendor, kind):
 
 
 SAMPLES = (SwitchState(name=("lamps",), on=True), SwitchCommand(name=("lamps",), on=False),
-           SwitchSettings(watchdog_timeout=10.0))
+           SwitchConfig(watchdog_timeout=10.0))
 CODEC = MessageCodec(SAMPLES, _as_vendor, _from_vendor)
 
 
 def test_d1_a_switch_converts_its_state_command_and_settings() -> None:
-    assert standard_messages(SWITCH_LIGHT) == (SwitchState, SwitchCommand, SwitchSettings)
+    assert standard_messages(SWITCH_LIGHT) == (SwitchState, SwitchCommand, SwitchConfig)
     assert missing_messages(CODEC, SWITCH_LIGHT) == ()
     assert round_trip_mismatches(CODEC) == []
     assert len(round_trip_mismatches(lossy(CODEC))) == len(SAMPLES)

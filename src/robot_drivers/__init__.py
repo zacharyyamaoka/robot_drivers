@@ -10,15 +10,15 @@
 
 | protocol | read() | command() | settings | utilities |
 |---|---|---|---|---|
-| ServoDriver | ServoState | ServoCommand | ServoSettings | check_comms, reboot, identify (wiggle) |
-| RgbCameraDriver / RgbdCameraDriver / HyperspectralCameraDriver | Image / RgbdFrame / SpectralFrame (+ camera_info()) | none | robot_msgs CameraSettings | check_comms, reboot, identify (snapshot) |
-| GripperDriver | JointState (width m, force N) | GripperCommand | GripperSettings | check_comms, reboot, identify (twitch) |
-| ConveyorDriver | JointState (travel m, speed m/s) | ServoCommand (velocity m/s) | ConveyorSettings | check_comms, reboot, identify (jog) |
-| EncoderDriver | JointState (angle rad) | none | EncoderSettings | check_comms, reboot |
-| ComputeDriver | ComputerState | none | ComputerSettings | check_comms, reboot |
-| CpuDriver / MemoryDriver / GpuDriver / FanDriver / DiskDriver / NetworkInterfaceDriver | their *State | none | their *Settings | check_comms, reboot |
-| CanBusDriver | robot_msgs CanBusStatus | none | robot_msgs CanBusSettings | check_comms, reboot, identify (address) |
-| SwitchDriver (kind light) | robot_msgs SwitchState (on) | robot_msgs SwitchCommand (on/off) | robot_msgs SwitchSettings | check_comms, reboot, identify (flash) |
+| ServoDriver | ServoState | ServoCommand | ServoConfig | check_comms, reboot, identify (wiggle) |
+| RgbCameraDriver / RgbdCameraDriver / HyperspectralCameraDriver | Image / RgbdFrame / SpectralFrame (+ camera_info()) | none | robot_msgs CameraConfig | check_comms, reboot, identify (snapshot) |
+| GripperDriver | JointState (width m, force N) | GripperCommand | GripperConfig | check_comms, reboot, identify (twitch) |
+| ConveyorDriver | JointState (travel m, speed m/s) | ServoCommand (velocity m/s) | ConveyorConfig | check_comms, reboot, identify (jog) |
+| EncoderDriver | JointState (angle rad) | none | EncoderConfig | check_comms, reboot |
+| ComputeDriver | ComputerState | none | ComputerConfig | check_comms, reboot |
+| CpuDriver / MemoryDriver / GpuDriver / FanDriver / DiskDriver / NetworkInterfaceDriver | their *State | none | their *Config | check_comms, reboot |
+| CanBusDriver | robot_msgs CanBusStatus | none | robot_msgs CanBusConfig | check_comms, reboot, identify (address) |
+| SwitchDriver (kind light) | robot_msgs SwitchState (on) | robot_msgs SwitchCommand (on/off) | robot_msgs SwitchConfig | check_comms, reboot, identify (flash) |
 
 Every part also answers `status()`, `diagnostics()`, `utilities()`, `run(name, dry_run=False)` and `close()`; each
 utility is also a method of its own (`driver.reboot()`). The stock driver of each is `Generic<Type>Driver`.
@@ -65,7 +65,7 @@ from robot_drivers.camera import (
     SpectralFrame,
 )
 from robot_drivers.can_bus import CAN_BUS, CanBusDriver, GenericCanBusDriver
-from robot_drivers.compute import COMPUTE, ComputeDriver, ComputerSettings, ComputerState, ReaderSettings
+from robot_drivers.compute import COMPUTE, ComputeDriver, ComputerConfig, ComputerState, ReaderConfig
 from robot_drivers.computer_parts import (
     COMPUTER_PARTS,
     CPU,
@@ -81,11 +81,11 @@ from robot_drivers.computer_parts import (
     MemoryDriver,
     NetworkInterfaceDriver,
 )
-from robot_drivers.conveyor import CONVEYOR, ConveyorDriver, ConveyorSettings
-from robot_drivers.encoder import ENCODER, EncoderDriver, EncoderSettings
-from robot_drivers.gripper import GRIPPER, GripperDriver, GripperSettings
-from robot_drivers.servo import SERVO, ServoDriver, ServoSettings
-from robot_drivers.switch import SWITCH_KINDS, SWITCH_LIGHT, SwitchDriver, SwitchSettings
+from robot_drivers.conveyor import CONVEYOR, ConveyorDriver, ConveyorConfig
+from robot_drivers.encoder import ENCODER, EncoderDriver, EncoderConfig
+from robot_drivers.gripper import GRIPPER, GripperDriver, GripperConfig
+from robot_drivers.servo import SERVO, ServoDriver, ServoConfig
+from robot_drivers.switch import SWITCH_KINDS, SWITCH_LIGHT, SwitchDriver, SwitchConfig
 
 CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS, SWITCH_LIGHT)}
 """Every part outside by key: ``servo``, ``camera/rgb``, ``camera/rgbd``, ``camera/hyperspectral``, ``gripper``,
@@ -142,8 +142,8 @@ __all__ = [
     "GenericFOCDriver", "GenericCamera",
     "check", "Report", "driver_type", "utility", "utilities_of", "contract", "DRIVER_TYPES",
     # messages, settings and the shared vocabulary
-    "CAMERA_DRIVERS", "CAMERA_FRAMES", "ComputerSettings", "ComputerState", "ConveyorSettings", "EncoderSettings",
-    "GripperSettings", "ReaderSettings", "RgbdFrame", "ServoSettings", "SpectralFrame", "SwitchSettings", "SWITCH_KINDS",
+    "CAMERA_DRIVERS", "CAMERA_FRAMES", "ComputerConfig", "ComputerState", "ConveyorConfig", "EncoderConfig",
+    "GripperConfig", "ReaderConfig", "RgbdFrame", "ServoConfig", "SpectralFrame", "SwitchConfig", "SWITCH_KINDS",
     "Contract", "PART_CALLS", "Part", "SIDE_EFFECTS", "STANDARD_TITLES", "Utility", "UtilityResult", "finite_or_none",
     "same_value", "settings_changes", "settings_values", "ActuatorBase", "PartBase", "model_slot",
     # adapters
@@ -166,6 +166,10 @@ _RENAMED: dict[str, str] = {
     "IdealCanBus": "GenericCanBusDriver",
     # WHY (2026-12-11, docs/peps/0004): `GenericServo` is `GenericFOCDriver` now.
     "GenericServo": "GenericFOCDriver",
+    # WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): every *Settings is *Config now.
+    "ComputerSettings": "ComputerConfig", "ConveyorSettings": "ConveyorConfig", "EncoderSettings": "EncoderConfig",
+    "GripperSettings": "GripperConfig", "ReaderSettings": "ReaderConfig", "ServoSettings": "ServoConfig",
+    "SwitchSettings": "SwitchConfig",
 }
 
 
@@ -176,6 +180,7 @@ def __getattr__(name: str):
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
     import warnings
 
-    note = "docs/peps/0004" if name == "GenericServo" else "docs/peps/0008"
+    note = ("docs/peps/0004" if name == "GenericServo" else
+            "robot_msgs 0.37: Settings -> Config" if name.endswith("Settings") else "docs/peps/0008")
     warnings.warn(f"robot_drivers.{name} is {new} now ({note})", DeprecationWarning, stacklevel=2)
     return globals()[new]

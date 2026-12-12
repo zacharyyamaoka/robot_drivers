@@ -2,13 +2,13 @@
 
 Pendulum Milestone 1 (2026-12-10): the fdcanusb becomes a first-class part with a robot_models contract, so the like_keras
 component interface reads it as it reads a servo. Sensor-like: `read()` -> robot_msgs `CanBusStatus`, `settings()` ->
-robot_msgs `CanBusSettings`, no `command()`; utilities check_comms, reset, identify in RobotDx's vocabulary.
+robot_msgs `CanBusConfig`, no `command()`; utilities check_comms, reset, identify in RobotDx's vocabulary.
 """
 
 from __future__ import annotations
 
 import pytest
-from robot_msgs.control import CAN_BUS_STATES, CanBusSettings, CanBusStatus, Usb, address_key
+from robot_msgs.control import CAN_BUS_STATES, CanBusConfig, CanBusStatus, Usb, address_key
 
 from robot_drivers import CAN_BUS, CONTRACTS
 from robot_models.interfaces import SIDE_EFFECTS
@@ -22,7 +22,7 @@ ADAPTER = Usb(0x0483, 0x5740, serial="272813EF", port_path="7-1")
 def test_the_contract_is_registered_under_can_bus_as_a_sensor() -> None:
     assert CONTRACTS["can_bus"] is CAN_BUS
     assert CAN_BUS.protocol is CanBus
-    assert CAN_BUS.read_type is CanBusStatus and CAN_BUS.settings_type is CanBusSettings
+    assert CAN_BUS.read_type is CanBusStatus and CAN_BUS.settings_type is CanBusConfig
     assert CAN_BUS.command_type is None and "command" not in CAN_BUS.calls
 
 
@@ -77,14 +77,14 @@ def test_errors_climb_through_warning_and_passive_to_bus_off_and_reset_recovers(
 
 def test_a_classic_can_bus_reports_no_data_bitrate() -> None:
     bus = IdealCanBus("can0")
-    bus.configure(CanBusSettings(fd=False))
+    bus.configure(CanBusConfig(fd=False))
     assert bus.read().data_bitrate is None
 
 
 def test_the_ideal_bus_refuses_an_arbitration_bitrate_above_1_mbit() -> None:
     bus = IdealCanBus("can0")
     with pytest.raises(ValueError, match="1 Mbit/s"):
-        bus.configure(CanBusSettings(nominal_bitrate=2e6))
+        bus.configure(CanBusConfig(nominal_bitrate=2e6))
     assert bus.settings().nominal_bitrate == 1e6
 
 
@@ -100,7 +100,7 @@ def test_identify_names_the_adapter_without_touching_the_bus() -> None:
 @pytest.mark.parametrize("check", checks(CAN_BUS), ids=lambda c: c.name)
 def test_the_ideal_bus_passes_the_conformance_suite(check) -> None:
     case = Case("ideal can bus", CAN_BUS, lambda: IdealCanBus("can0", adapter=ADAPTER),
-                refused=CanBusSettings(nominal_bitrate=2e6))
+                refused=CanBusConfig(nominal_bitrate=2e6))
     outcome = next(o for o in run_case(case) if o.check == check.name)
     assert outcome.result in ("pass", "n/a"), outcome.detail
 
@@ -112,6 +112,6 @@ class _DataSlowerThanArbitration(IdealCanBus):
 
 def test_a_bus_whose_data_phase_is_slower_than_arbitration_fails_read() -> None:
     case = Case("slow data phase", CAN_BUS, lambda: _DataSlowerThanArbitration("can0"),
-                refused=CanBusSettings(nominal_bitrate=2e6))
+                refused=CanBusConfig(nominal_bitrate=2e6))
     failed = {o.check for o in run_case(case) if o.result == "fail"}
     assert failed == {"read"}

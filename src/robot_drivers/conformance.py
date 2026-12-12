@@ -36,7 +36,7 @@ from typing import Any
 
 import numpy as np
 from robot_msgs.control import GripperCommand, JointCommand, ServoCommand, ServoState, SwitchCommand, SwitchState
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, JointState
+from robot_msgs.sensor import CameraInfo, CameraConfig, Image, JointState
 from robot_msgs.std import DiagnosticRecord
 from robot_msgs.std.diagnostic_record import MODES
 
@@ -155,7 +155,7 @@ def _derived_refusal(part: Any, case: Case) -> Any:
     for f in fields(blank):
         if f.name == "header" or getattr(current, f.name) is not None:
             continue
-        for probe in (1.0, True):  # a number, else a switch (CameraSettings.auto_exposure)
+        for probe in (1.0, True):  # a number, else a switch (CameraConfig.auto_exposure)
             try:
                 return replace(blank, **{f.name: probe})
             except (TypeError, ValueError):
@@ -645,7 +645,7 @@ def _camera_model_command(part: Any) -> None:
     """Exposure moves the pixels, never the depth: twice the exposure, brighter (the scene must show something)."""
     frames = []
     for exposure_s in (0.0005, 0.001):
-        part.command(CameraSettings(exposure_time=exposure_s), None)
+        part.command(CameraConfig(exposure_time=exposure_s), None)
         frames.append(part.read())
     dim, bright = (float(np.mean(f.color.data)) for f in frames)
     assert bright > dim, f"doubling the exposure did not brighten the frame (mean {dim:.4g} -> {bright:.4g})"
@@ -765,7 +765,7 @@ def _sample_ports(case: ModelCase, name: str) -> tuple[Any, ...]:
     if case.signature.__name__ == "joint_model":
         return (JointCommand(joint=name, mode="effort", feedforward_effort=0.0),)
     if case.signature.__name__ == "camera_model":
-        return (CameraSettings(exposure_time=0.004), None)
+        return (CameraConfig(exposure_time=0.004), None)
     if case.signature.__name__ == "switch_model":
         return (SwitchCommand(name=(name,), on=False),)
     raise NotApplicable(f"no sample ports for {case.signature.__name__}")

@@ -1,9 +1,9 @@
 """The servo's outside: one joint, `ServoCommand` in, `ServoState` out, on any maker and any backend.
 
-    from robot_drivers import GenericServoDriver, ServoSettings
+    from robot_drivers import GenericServoDriver, ServoConfig
     servo = GenericServoDriver("hinge")
     servo.read()                                   # ServoState named ("hinge",)
-    servo.configure(ServoSettings(max_effort=2.0)) # ServoSettings read back
+    servo.configure(ServoConfig(max_effort=2.0))   # ServoConfig read back
     servo.run("identify")                          # Identify (wiggle): +-5 deg, three cycles, back where it started
 
 A servo is one joint (an arm is a tree of servos: P1, not this contract). Its `read()` names exactly `(servo.name,)`;
@@ -15,10 +15,10 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-# WHY ServoSettings is robot_msgs' message, re-exported here (2026-12-09, robotparts PEP 0010 §6 `component.wire`): a
+# WHY ServoConfig is robot_msgs' message, re-exported here (2026-12-09, robotparts PEP 0010 §6 `component.wire`): a
 # plain robot_models dataclass has no wire layout, so like_keras' DataRecorder skipped every servo's `settings` /
-# `configure`. Same fields, units and checks as the dataclass that lived here; CameraSettings already works this way.
-from robot_msgs.control import ServoCommand, ServoSettings, ServoState
+# `configure`. Same fields, units and checks as the dataclass that lived here; CameraConfig already works this way.
+from robot_msgs.control import ServoCommand, ServoConfig, ServoState
 
 from robot_models.interfaces.core import Part, UtilityResult
 from robot_drivers._renames import renamed
@@ -35,9 +35,9 @@ class ServoDriver(Part, Protocol):
 
     def command(self, command: ServoCommand) -> None: ...
 
-    def settings(self) -> ServoSettings: ...
+    def settings(self) -> ServoConfig: ...
 
-    def configure(self, changes: ServoSettings) -> ServoSettings: ...
+    def configure(self, changes: ServoConfig) -> ServoConfig: ...
 
     @utility(title="Check communication", effect="query",
              summary="read it once and report the joint that answered and how fast")
@@ -59,6 +59,8 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 SERVO = ServoDriver.__contract__
 """The servo's Contract, derived from `ServoDriver` (docs/peps/0008); kept for the code that reads a Contract."""
 
-__getattr__ = renamed(__name__, {"Servo": "ServoDriver"}, globals())
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"ServoSettings": ("ServoConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Servo": "ServoDriver"}, globals())
 
-__all__ = ["SERVO", "ServoDriver", "ServoSettings", "UTILITIES"]
+__all__ = ["SERVO", "ServoDriver", "ServoConfig", "UTILITIES"]

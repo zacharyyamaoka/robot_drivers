@@ -15,8 +15,8 @@ backend (MuJoCo, analytical, kinematic, the twins) and every real board already 
 standard channels, so one adapter per part type makes all of them answer the part's outside, with no change to them.
 They import robot_msgs only (robot_models' layer rule); the backends are passed in.
 
-The backends' own setting names differ from the part's (sim2real's `cap_nm` is `ServoSettings.max_effort`, its camera's
-`exposure_us` is `CameraSettings.exposure_time` in s): each adapter takes the map, defaulting to today's names.
+The backends' own setting names differ from the part's (sim2real's `cap_nm` is `ServoConfig.max_effort`, its camera's
+`exposure_us` is `CameraConfig.exposure_time` in s): each adapter takes the map, defaulting to today's names.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from typing import Any
 
 import numpy as np
 from robot_msgs.control import GripperCommand, HardwareInterface, ServoCommand, ServoState
-from robot_msgs.sensor import CameraInfo, CameraSettings, JointState
+from robot_msgs.sensor import CameraInfo, CameraConfig, JointState
 from robot_msgs.std import DiagnosticRecord, Header
 
 from robot_drivers import camera as _camera
@@ -38,15 +38,15 @@ from robot_drivers import gripper as _gripper
 from robot_drivers import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_drivers.camera import CAMERA_FRAMES
-from robot_drivers.conveyor import ConveyorSettings
-from robot_drivers.encoder import EncoderSettings
-from robot_drivers.gripper import GripperSettings
-from robot_drivers.servo import ServoDriver, ServoSettings
+from robot_drivers.conveyor import ConveyorConfig
+from robot_drivers.encoder import EncoderConfig
+from robot_drivers.gripper import GripperConfig
+from robot_drivers.servo import ServoDriver, ServoConfig
 
 SERVO_SETTING_NAMES: Mapping[str, tuple[str, float]] = {"max_effort": ("cap_nm", 1.0), "watchdog_timeout": ("watchdog_s", 1.0)}
-"""ServoSettings field -> (the backend's setting name, its unit in SI): sim2real's and robot_msgs' names today."""
+"""ServoConfig field -> (the backend's setting name, its unit in SI): sim2real's and robot_msgs' names today."""
 CAMERA_SETTING_NAMES: Mapping[str, tuple[str, float]] = {"exposure_time": ("exposure_us", 1e-6), "gain": ("gain_db", 1.0)}
-"""CameraSettings field -> (the backend's setting name, its unit in SI): sim2real's camera twin's names today."""
+"""CameraConfig field -> (the backend's setting name, its unit in SI): sim2real's camera twin's names today."""
 
 
 class _OnHardwareInterface:
@@ -107,7 +107,7 @@ class _OnHardwareInterface:
 class HardwareInterfaceServo(_OnHardwareInterface, ActuatorBase):
     """One joint of a robot_msgs HardwareInterface as a `ServoDriver`. `joint` None = its only joint (refused if it has more)."""
 
-    settings_type = ServoSettings
+    settings_type = ServoConfig
     command_type = ServoCommand
     UTILITIES = _servo.UTILITIES
 
@@ -137,8 +137,8 @@ class HardwareInterfaceServo(_OnHardwareInterface, ActuatorBase):
     def _command(self, command: ServoCommand) -> None:
         self.hw.write(command)
 
-    def _settings(self) -> ServoSettings:
-        return ServoSettings(**self._hw_settings())
+    def _settings(self) -> ServoConfig:
+        return ServoConfig(**self._hw_settings())
 
     def _apply(self, changes: dict[str, Any]) -> None:
         self._hw_apply(changes)
@@ -155,7 +155,7 @@ class HardwareInterfaceCamera(_OnHardwareInterface, PartBase):
     `CameraDriver` of `kind`. `camera_info` is what the camera reports (a CameraInfo, or a function returning one); `frame`
     turns the backend's capture into the kind's frame (None: the capture is that frame already)."""
 
-    settings_type = CameraSettings
+    settings_type = CameraConfig
     UTILITIES = _camera.UTILITIES
 
     def __init__(self, hw: HardwareInterface, *, name: str, kind: str, camera_info: CameraInfo | Callable[[], CameraInfo],
@@ -178,8 +178,8 @@ class HardwareInterfaceCamera(_OnHardwareInterface, PartBase):
     def camera_info(self) -> CameraInfo:
         return self._info() if callable(self._info) else self._info
 
-    def _settings(self) -> CameraSettings:
-        return CameraSettings(**self._hw_settings())
+    def _settings(self) -> CameraConfig:
+        return CameraConfig(**self._hw_settings())
 
     def _apply(self, changes: dict[str, Any]) -> None:
         self._hw_apply(changes)
@@ -226,7 +226,7 @@ class ServoGripper(_OnServo, ActuatorBase):
     and the grip force at the tip is ``torque / reach``. `max_effort` (N) caps the servo's torque; the
     jaw speed is not settable on a bare hinge (None)."""
 
-    settings_type = GripperSettings
+    settings_type = GripperConfig
     command_type = GripperCommand
     UTILITIES = _gripper.UTILITIES
 
@@ -237,7 +237,7 @@ class ServoGripper(_OnServo, ActuatorBase):
             raise ValueError("jaw_reach_m must be > 0 and moving_jaws 1 or 2")
         self.servo, self.reach, self.jaws = servo, float(jaw_reach_m), int(moving_jaws)
         if max_effort is not None:
-            servo.configure(ServoSettings(max_effort=max_effort * self.reach))
+            servo.configure(ServoConfig(max_effort=max_effort * self.reach))
 
     def _width(self, angle: float) -> float:
         return self.jaws * self.reach * math.sin(min(max(angle, 0.0), math.pi / 2))
@@ -255,12 +255,12 @@ class ServoGripper(_OnServo, ActuatorBase):
         self.servo.command(ServoCommand(name=(self.servo.name,), position=np.array([angle]), velocity=np.zeros(1),
                                         max_effort=np.array([command.max_effort * self.reach])))
 
-    def _settings(self) -> GripperSettings:
+    def _settings(self) -> GripperConfig:
         torque = self.servo.settings().max_effort
-        return GripperSettings(max_effort=None if torque is None else torque / self.reach)
+        return GripperConfig(max_effort=None if torque is None else torque / self.reach)
 
     def _apply(self, changes: dict[str, Any]) -> None:
-        self.servo.configure(ServoSettings(max_effort=changes["max_effort"] * self.reach))
+        self.servo.configure(ServoConfig(max_effort=changes["max_effort"] * self.reach))
 
     def _reset(self) -> None:
         self._servo_reset()
@@ -279,7 +279,7 @@ class ServoConveyor(_OnServo, ActuatorBase):
     `acceleration` up to `max_speed` (the conveyor's settings, kept by this driver) and integrates the drum's position
     target, because today's simulated servos take no velocity-only command (a NaN position)."""
 
-    settings_type = ConveyorSettings
+    settings_type = ConveyorConfig
     command_type = ServoCommand
     UTILITIES = _conveyor.UTILITIES
 
@@ -315,8 +315,8 @@ class ServoConveyor(_OnServo, ActuatorBase):
         self.servo.command(ServoCommand(name=(self.servo.name,), position=np.array([self._target]),
                                         velocity=np.array([self._v / self.radius])))
 
-    def _settings(self) -> ConveyorSettings:
-        return ConveyorSettings(**self._live)
+    def _settings(self) -> ConveyorConfig:
+        return ConveyorConfig(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if changes.get("max_speed", 0.0) > self.speed_limit:
@@ -341,7 +341,7 @@ class ServoEncoder(_OnServo, PartBase):
     """The encoder on a servo's shaft, read only: the servo's position minus `zero_offset`. No filter here (the servo's
     own velocity is passed through), so `filter_bandwidth` is not supported (None)."""
 
-    settings_type = EncoderSettings
+    settings_type = EncoderConfig
     UTILITIES = _encoder.UTILITIES
 
     def __init__(self, servo: ServoDriver, *, name: str, zero_offset: float = 0.0) -> None:
@@ -357,8 +357,8 @@ class ServoEncoder(_OnServo, PartBase):
         return JointState(name=(self.name,), position=np.array([angle - self._offset]), velocity=velocity,
                           header=Header(stamp=float(state.header.stamp) if state.header.stamp is not None else time.time()))
 
-    def _settings(self) -> EncoderSettings:
-        return EncoderSettings(zero_offset=self._offset)
+    def _settings(self) -> EncoderConfig:
+        return EncoderConfig(zero_offset=self._offset)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         self._offset = float(changes["zero_offset"])

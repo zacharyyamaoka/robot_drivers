@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from robot_msgs.sensor import CameraSettings, Image
+from robot_msgs.sensor import CameraConfig, Image
 from robot_msgs.std import Header
 
 from robot_drivers import CAMERA_RGB, CAMERA_RGBD, Camera, IdealCamera, TaggedFrame, TriggeredCamera
@@ -143,7 +143,7 @@ def test_it_is_still_a_camera_and_delegates_its_outside() -> None:
     assert isinstance(camera, Camera)
     assert camera.name == "front" and camera.kind == "rgb" and camera.simulated is inner.simulated
     assert camera.camera_info() == inner.camera_info()
-    applied = camera.configure(CameraSettings(exposure_time=0.002))
+    applied = camera.configure(CameraConfig(exposure_time=0.002))
     assert applied.exposure_time == 0.002 and inner.settings().exposure_time == 0.002
 
 

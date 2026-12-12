@@ -2,12 +2,12 @@
 read-only. Its processor, memory, GPUs, fans, drives and network interfaces are parts of their own, each with its own
 contract and page (`interfaces.computer_parts`).
 
-    from robot_drivers.compute import COMPUTE, ComputerSettings
+    from robot_drivers.compute import COMPUTE, ComputerConfig
     from robot_drivers.ideal import GenericComputeDriver
     computer = GenericComputeDriver("bam-desktop")
     state = computer.read()                     # ComputerState: name, board, uptime, load_average, clock, filesystems
     state.load_average                          # the 1, 5 and 15 min averages
-    computer.configure(ComputerSettings(sample_period=0.5))
+    computer.configure(ComputerConfig(sample_period=0.5))
 
 WHY a contract for the computer (robotparts PEP 0010 §5: "compute | none yet | as adapter (a load/temperature telemetry
 contract)"): a robot's computer is one of its parts, its heat and load matter to a run, and RobotDx already reads it.
@@ -41,6 +41,7 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 from robot_msgs import Msg
+from robot_msgs._core import alias_name
 from robot_msgs.std import Header
 
 from robot_models.interfaces.core import Part, UtilityResult, finite_or_none
@@ -157,9 +158,9 @@ class ComputerState(Msg):
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class ReaderSettings(Msg):
+class ReaderConfig(Msg):
     """The reader's settings, the same fields for the computer and each of its parts (each contract has its own subclass:
-    `ComputerSettings`, `GpuSettings`, ...); nothing here changes the hardware. `None` is "not supported" (a read) or "leave
+    `ComputerConfig`, `GpuConfig`, ...); nothing here changes the hardware. `None` is "not supported" (a read) or "leave
     as is" (a configure).
 
     WHY a subclass per contract and not this one type for all seven: a part's contract is told from its settings type
@@ -173,12 +174,12 @@ class ReaderSettings(Msg):
     header: Header = field(default_factory=Header)
 
     def __post_init__(self) -> None:
-        _set(self, "sample_period", finite_or_none("ReaderSettings", "sample_period", self.sample_period, positive=True))
+        _set(self, "sample_period", finite_or_none("ReaderConfig", "sample_period", self.sample_period, positive=True))
 
 
 @dataclass(frozen=True, eq=False, repr=False, kw_only=True)
-class ComputerSettings(ReaderSettings):
-    """COMPUTE's settings: the reader's (`ReaderSettings`)."""
+class ComputerConfig(ReaderConfig):
+    """COMPUTE's settings: the reader's (`ReaderConfig`)."""
 
 
 @runtime_checkable
@@ -201,9 +202,9 @@ class ComputeDriver(ReaderUtilities, Protocol):
 
     def read(self) -> ComputerState: ...
 
-    def settings(self) -> ComputerSettings: ...
+    def settings(self) -> ComputerConfig: ...
 
-    def configure(self, changes: ComputerSettings) -> ComputerSettings: ...
+    def configure(self, changes: ComputerConfig) -> ComputerConfig: ...
 
 
 UTILITIES = utilities_of(ReaderUtilities)
@@ -212,7 +213,14 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 COMPUTE = ComputeDriver.__contract__
 
-__getattr__ = renamed(__name__, {"Computer": "ComputeDriver"}, globals())
+# WHY wire aliases (robot_msgs 0.37): recordings carry the old registry names ("robot_drivers.compute/ComputerSettings");
+# they still decode to the renamed class. That is data on disk: keep these even once the Python aliases go.
+alias_name(f"{__name__}/ReaderSettings", ReaderConfig.type_name)
+alias_name(f"{__name__}/ComputerSettings", ComputerConfig.type_name)
 
-__all__ = ["COMPUTE", "ClockState", "ComputeDriver", "ComputerSettings", "ComputerState", "ReaderSettings",
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"ComputerSettings": ("ComputerConfig", "robot_msgs 0.37: Settings -> Config"), "ReaderSettings": ("ReaderConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Computer": "ComputeDriver"}, globals())
+
+__all__ = ["COMPUTE", "ClockState", "ComputeDriver", "ComputerConfig", "ComputerState", "ReaderConfig",
            "ReaderUtilities", "UTILITIES"]

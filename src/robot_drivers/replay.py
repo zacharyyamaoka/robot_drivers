@@ -7,7 +7,7 @@ back as something else). This module does that at the part's OUTSIDE (``configur
 driver whose twin is behind a robot_models part gets the ruler without writing a format; a driver with its own
 lower-level session (moteus' conf lines, realsense's option table) hands its own replay to ``DriverSpec.replay``.
 
-    from robot_drivers import GenericServoDriver, ServoSettings
+    from robot_drivers import GenericServoDriver, ServoConfig
     from robot_drivers.replay import Exchange, record_session, replay_session
 
     requests = [Exchange("configure", {"max_effort": 2.0}), Exchange("configure", {"max_effort": 99.0})]

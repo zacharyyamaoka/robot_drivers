@@ -25,7 +25,7 @@ from robot_drivers.driver_type import driver_type, utilities_of, utility
 
 
 @dataclass(frozen=True, kw_only=True)
-class GripperSettings:
+class GripperConfig:
     """- `max_effort`: N, the grip force cap the gripper never exceeds whatever a command asks.
     - `speed`: m/s, how fast the jaws open and close."""
 
@@ -34,7 +34,7 @@ class GripperSettings:
 
     def __post_init__(self) -> None:
         for name in ("max_effort", "speed"):
-            object.__setattr__(self, name, finite_or_none("GripperSettings", name, getattr(self, name), positive=True))
+            object.__setattr__(self, name, finite_or_none("GripperConfig", name, getattr(self, name), positive=True))
 
 
 @driver_type("gripper")
@@ -46,9 +46,9 @@ class GripperDriver(Part, Protocol):
 
     def command(self, command: GripperCommand) -> None: ...
 
-    def settings(self) -> GripperSettings: ...
+    def settings(self) -> GripperConfig: ...
 
-    def configure(self, changes: GripperSettings) -> GripperSettings: ...
+    def configure(self, changes: GripperConfig) -> GripperConfig: ...
 
     @utility(title="Check communication", effect="query", summary="read its width once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
@@ -67,6 +67,8 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 GRIPPER = GripperDriver.__contract__
 
-__getattr__ = renamed(__name__, {"Gripper": "GripperDriver"}, globals())
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"GripperSettings": ("GripperConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Gripper": "GripperDriver"}, globals())
 
-__all__ = ["GRIPPER", "GripperDriver", "GripperSettings", "UTILITIES"]
+__all__ = ["GRIPPER", "GripperDriver", "GripperConfig", "UTILITIES"]

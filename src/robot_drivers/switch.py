@@ -1,11 +1,11 @@
 """The switch's outside, one for every relay-switched load: on or off, read back, with a dead-man watchdog.
 
     from robot_drivers import GenericSwitchDriver
-    from robot_msgs.control import SwitchCommand, SwitchSettings
+    from robot_msgs.control import SwitchCommand, SwitchConfig
     lamps = GenericSwitchDriver("lamps", "light")        # kind "light" (vacuum, air_valve later): the same calls
     lamps.command(SwitchCommand(name=("lamps",), on=True))
     lamps.read()                                         # SwitchState named ("lamps",): on, as the device reads it back
-    lamps.configure(SwitchSettings(watchdog_timeout=10.0))   # s; off after 10 s without a command (0 = latched)
+    lamps.configure(SwitchConfig(watchdog_timeout=10.0))   # s; off after 10 s without a command (0 = latched)
     lamps.run("identify")                                # Identify (flash): flip it for one second, then put it back
 
 WHY one outside with kinds (docs/peps/0003-switch-outside-on-off-with-kinds.md), as the cameras are one outside with
@@ -13,8 +13,8 @@ kinds: a light, a vacuum and an air valve on the same relay boards differ only i
 a component and the conformance rules are written once. Zach, 2026-12-03, on the relay: "the object here is a hardware
 relay. so its very simple interface just supports on and off".
 
-The three messages are robot_msgs' (0.35: `SwitchCommand`, `SwitchState`, `SwitchSettings`), re-exported here as
-ServoSettings is from servo.py, so like_keras records and transports every port and a driver's D1 codec converts them.
+The three messages are robot_msgs' (0.35: `SwitchCommand`, `SwitchState`, `SwitchConfig`), re-exported here as
+ServoConfig is from servo.py, so like_keras records and transports every port and a driver's D1 codec converts them.
 A twin runs on robot_models' standard switch model (`signatures.SteppedSwitch`, inner contract SWITCH_MODEL).
 """
 
@@ -24,7 +24,7 @@ from typing import Protocol, runtime_checkable
 
 # WHY robot_msgs' messages, re-exported (PEP 0003): a settings dataclass with no wire layout is skipped by like_keras'
 # DataRecorder; the servo's and camera's settings already work this way.
-from robot_msgs.control import SwitchCommand, SwitchSettings, SwitchState
+from robot_msgs.control import SwitchCommand, SwitchConfig, SwitchState
 
 from robot_models.interfaces.core import Part, UtilityResult
 from robot_drivers._renames import renamed
@@ -49,9 +49,9 @@ class SwitchDriver(Part, Protocol):
 
     def command(self, command: SwitchCommand) -> None: ...
 
-    def settings(self) -> SwitchSettings: ...
+    def settings(self) -> SwitchConfig: ...
 
-    def configure(self, changes: SwitchSettings) -> SwitchSettings: ...
+    def configure(self, changes: SwitchConfig) -> SwitchConfig: ...
 
     @utility(title="Check communication", effect="query", summary="ask the device whether it is on")
     def check_comms(self) -> UtilityResult: ...
@@ -69,6 +69,8 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 SWITCH_LIGHT = SwitchDriver.__contract__
 
-__getattr__ = renamed(__name__, {"Switch": "SwitchDriver"}, globals())
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"SwitchSettings": ("SwitchConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Switch": "SwitchDriver"}, globals())
 
-__all__ = ["SWITCH_KINDS", "SWITCH_LIGHT", "SwitchCommand", "SwitchDriver", "SwitchSettings", "SwitchState", "UTILITIES"]
+__all__ = ["SWITCH_KINDS", "SWITCH_LIGHT", "SwitchCommand", "SwitchDriver", "SwitchConfig", "SwitchState", "UTILITIES"]

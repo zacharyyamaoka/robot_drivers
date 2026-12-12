@@ -37,7 +37,7 @@ from collections.abc import Callable
 from typing import Any
 
 import numpy as np
-from robot_msgs.control import GripperCommand, ServoCommand, SwitchCommand, SwitchSettings, SwitchState
+from robot_msgs.control import GripperCommand, ServoCommand, SwitchCommand, SwitchConfig, SwitchState
 from robot_msgs.geometry import Pose
 from robot_msgs.sensor import Image, JointState
 from robot_msgs.std import Header
@@ -53,26 +53,26 @@ from robot_drivers import switch as _switch
 from robot_models.interfaces.base import ActuatorBase, PartBase
 from robot_drivers.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
 from robot_models.interfaces.camera_model import camera_model_part
-from robot_drivers.compute import ClockState, ComputerSettings, ComputerState, ReaderSettings
+from robot_drivers.compute import ClockState, ComputerConfig, ComputerState, ReaderConfig
 from robot_drivers.computer_parts import (
-    CpuSettings,
+    CpuConfig,
     CpuState,
-    DiskSettings,
+    DiskConfig,
     DiskState,
-    FanSettings,
+    FanConfig,
     FanState,
-    GpuSettings,
+    GpuConfig,
     GpuState,
-    MemorySettings,
+    MemoryConfig,
     MemoryState,
-    NetworkInterfaceSettings,
+    NetworkInterfaceConfig,
     NetworkInterfaceState,
 )
-from robot_drivers.conveyor import ConveyorSettings
-from robot_drivers.encoder import EncoderSettings
+from robot_drivers.conveyor import ConveyorConfig
+from robot_drivers.encoder import EncoderConfig
 from robot_drivers._renames import renamed
 from robot_drivers.generic import GenericCamera, GenericFOCDriver, IdealLoop
-from robot_drivers.gripper import GripperSettings
+from robot_drivers.gripper import GripperConfig
 from robot_models.interfaces.joint_model import joint_model_part
 from robot_models.interfaces.signatures import SteppedSwitch
 from robot_models.sensors.camera import models as _camera_rungs
@@ -282,7 +282,7 @@ class GenericGripperDriver(ActuatorBase):
     commanded width; a `ContactParameters` (M2) also grips with `pad_force(command width, width)`, still capped by the
     command's and the setting's max_effort."""
 
-    settings_type = GripperSettings
+    settings_type = GripperConfig
     command_type = GripperCommand
     UTILITIES = _gripper.UTILITIES
 
@@ -323,8 +323,8 @@ class GenericGripperDriver(ActuatorBase):
             self._force = cap if squeezing else 0.0
         self._t += self.period_s
 
-    def _settings(self) -> GripperSettings:
-        return GripperSettings(**self._live)
+    def _settings(self) -> GripperConfig:
+        return GripperConfig(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if "max_effort" in changes:
@@ -355,7 +355,7 @@ class GenericConveyorDriver(ActuatorBase):
     default (20 kg on a 50 mm drum, 10:1); `parameters` a `CoulombViscousConveyor` (M2) adds its belt friction, which the
     drive does not cancel. `drive_force_n` is the last force applied (N)."""
 
-    settings_type = ConveyorSettings
+    settings_type = ConveyorConfig
     command_type = ServoCommand
     UTILITIES = _conveyor.UTILITIES
 
@@ -385,8 +385,8 @@ class GenericConveyorDriver(ActuatorBase):
         self._belt = _conveyor_rungs.step_conveyor(self.parameters, self._belt, self.drive_force_n, self.period_s)
         self._t += self.period_s
 
-    def _settings(self) -> ConveyorSettings:
-        return ConveyorSettings(**self._live)
+    def _settings(self) -> ConveyorConfig:
+        return ConveyorConfig(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if "max_speed" in changes:
@@ -420,7 +420,7 @@ class GenericEncoderDriver(PartBase):
     `NoiseLatencyParameters` (M1) or `EccentricityParameters` (M2) reads through that rung's function, its noise drawn
     from a generator seeded with `seed` (reset re-seeds, so a run repeats). Their `counts_per_rev` replaces the keyword."""
 
-    settings_type = EncoderSettings
+    settings_type = EncoderConfig
     UTILITIES = _encoder.UTILITIES
 
     def __init__(self, name: str, *, angle_rad: float | Callable[[float], float] = 0.3, counts_per_rev: int = 2**14,
@@ -464,8 +464,8 @@ class GenericEncoderDriver(PartBase):
         return JointState(name=(self.name,), position=np.array([angle - self._zero_offset]),
                           velocity=np.array([self._velocity]), header=Header(stamp=self._t))
 
-    def _settings(self) -> EncoderSettings:
-        return EncoderSettings(**self._live)
+    def _settings(self) -> EncoderConfig:
+        return EncoderConfig(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         if "filter_bandwidth" in changes:
@@ -483,7 +483,7 @@ class _IdealReader(PartBase):
     """What every ideal computer part shares: the reader's `sample_period` (up to `max_sample_period`, s), a read count and
     a clock that advances one period per `read()`. No psutil, no sysfs."""
 
-    settings_type: type[ReaderSettings] = ReaderSettings  # each ideal part sets its contract's subclass
+    settings_type: type[ReaderConfig] = ReaderConfig  # each ideal part sets its contract's subclass
     UTILITIES = _compute.UTILITIES
 
     def __init__(self, name: str, *, sample_period: float = 1.0, max_sample_period: float = 10.0) -> None:
@@ -500,7 +500,7 @@ class _IdealReader(PartBase):
         period = self._live["sample_period"]
         return first, self._reads * period, Header(stamp=self._reads * period)
 
-    def _settings(self) -> ReaderSettings:
+    def _settings(self) -> ReaderConfig:
         return self.settings_type(**self._live)
 
     def _apply(self, changes: dict[str, Any]) -> None:
@@ -517,7 +517,7 @@ class GenericComputeDriver(_IdealReader):
     filesystem. The reference the COMPUTE conformance rows are read against and a stand-in for viewer and recorder tests;
     its parts are `GenericCpuDriver`, `GenericMemoryDriver`, `GenericGpuDriver`, `GenericFanDriver`, `GenericDiskDriver`, `GenericNetworkInterfaceDriver`."""
 
-    settings_type = ComputerSettings
+    settings_type = ComputerConfig
 
     def _read(self) -> ComputerState:
         _first, elapsed, header = self._tick()
@@ -530,7 +530,7 @@ class GenericComputeDriver(_IdealReader):
 class GenericCpuDriver(_IdealReader):
     """A made-up processor with `cores` logical cores, each loaded by a slow wave (one step per `read()`)."""
 
-    settings_type = CpuSettings
+    settings_type = CpuConfig
 
     def __init__(self, name: str = "Ideal CPU", *, cores: int = 4, **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -546,7 +546,7 @@ class GenericCpuDriver(_IdealReader):
 class GenericMemoryDriver(_IdealReader):
     """A made-up 64 GiB of RAM, 24 GiB of it used, and 8 GiB of swap."""
 
-    settings_type = MemorySettings
+    settings_type = MemoryConfig
 
     def __init__(self, name: str = "memory", **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -559,7 +559,7 @@ class GenericMemoryDriver(_IdealReader):
 class GenericGpuDriver(_IdealReader):
     """A made-up 16 GiB graphics card at 10 % load."""
 
-    settings_type = GpuSettings
+    settings_type = GpuConfig
 
     def __init__(self, name: str = "Ideal GPU", **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -574,7 +574,7 @@ class GenericGpuDriver(_IdealReader):
 class GenericFanDriver(_IdealReader):
     """A made-up fan at `rpm` and 40 % drive, its alarm clear."""
 
-    settings_type = FanSettings
+    settings_type = FanConfig
 
     def __init__(self, name: str = "CPU fan", *, rpm: float = 1200.0, **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -588,7 +588,7 @@ class GenericFanDriver(_IdealReader):
 class GenericDiskDriver(_IdealReader):
     """A made-up 1 TB drive holding "/". WHY None rates on the first read: a rate needs two samples (the contract's rule)."""
 
-    settings_type = DiskSettings
+    settings_type = DiskConfig
 
     def __init__(self, name: str = "ideal0", **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -602,7 +602,7 @@ class GenericDiskDriver(_IdealReader):
 class GenericNetworkInterfaceDriver(_IdealReader):
     """A made-up 1 Gbit/s interface, up."""
 
-    settings_type = NetworkInterfaceSettings
+    settings_type = NetworkInterfaceConfig
 
     def __init__(self, name: str = "eth0", **reader: Any) -> None:
         super().__init__(name, **reader)
@@ -625,7 +625,7 @@ class GenericSwitchDriver(ActuatorBase):
     `watchdog_timeout` (s, 0 = latched) is the stored setting; a configured one is 0 or within `watchdog_range`
     (driver_iot_relay's board: 1..600 s), else ValueError and nothing changes."""
 
-    settings_type = SwitchSettings
+    settings_type = SwitchConfig
     command_type = SwitchCommand
     UTILITIES = _switch.UTILITIES
 
@@ -635,7 +635,7 @@ class GenericSwitchDriver(ActuatorBase):
             raise ValueError(f"switch kind must be one of {_switch.SWITCH_KINDS}, got {kind!r}")
         super().__init__(name)
         self.kind, self.period_s, self.watchdog_range = kind, float(period_s), watchdog_range
-        self._stored = SwitchSettings(watchdog_timeout=watchdog_timeout)
+        self._stored = SwitchConfig(watchdog_timeout=watchdog_timeout)
         self.model = SteppedSwitch(switching=self._stored, name=name)
         self._state: SwitchState = self.model(None, dt_s=0.0)
 
@@ -646,15 +646,15 @@ class GenericSwitchDriver(ActuatorBase):
     def _command(self, command: SwitchCommand) -> None:
         self._state = self.model(command, dt_s=self.period_s)
 
-    def _settings(self) -> SwitchSettings:
-        return SwitchSettings(watchdog_timeout=self.model.switching.watchdog_timeout)
+    def _settings(self) -> SwitchConfig:
+        return SwitchConfig(watchdog_timeout=self.model.switching.watchdog_timeout)
 
     def _apply(self, changes: dict[str, Any]) -> None:
         timeout = float(changes["watchdog_timeout"])
         low, high = self.watchdog_range
         if timeout != 0.0 and not low <= timeout <= high:
             raise ValueError(f"{self.name!r}: watchdog_timeout must be 0 (latched) or {low:g}..{high:g} s, got {timeout:g}")
-        self.model.switching = SwitchSettings(watchdog_timeout=timeout)
+        self.model.switching = SwitchConfig(watchdog_timeout=timeout)
 
     def _reset(self) -> None:
         self.model = SteppedSwitch(switching=self._stored, name=self.name)

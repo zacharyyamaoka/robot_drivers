@@ -27,7 +27,7 @@ from robot_drivers.driver_type import driver_type, utilities_of, utility
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConveyorSettings:
+class ConveyorConfig:
     """- `max_speed`: m/s, the belt never runs faster whatever a command asks.
     - `acceleration`: m/s^2, how fast the belt changes speed."""
 
@@ -36,7 +36,7 @@ class ConveyorSettings:
 
     def __post_init__(self) -> None:
         for name in ("max_speed", "acceleration"):
-            object.__setattr__(self, name, finite_or_none("ConveyorSettings", name, getattr(self, name), positive=True))
+            object.__setattr__(self, name, finite_or_none("ConveyorConfig", name, getattr(self, name), positive=True))
 
 
 @driver_type("conveyor")
@@ -48,9 +48,9 @@ class ConveyorDriver(Part, Protocol):
 
     def command(self, command: ServoCommand) -> None: ...
 
-    def settings(self) -> ConveyorSettings: ...
+    def settings(self) -> ConveyorConfig: ...
 
-    def configure(self, changes: ConveyorSettings) -> ConveyorSettings: ...
+    def configure(self, changes: ConveyorConfig) -> ConveyorConfig: ...
 
     @utility(title="Check communication", effect="query", summary="read the belt once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
@@ -69,6 +69,8 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 CONVEYOR = ConveyorDriver.__contract__
 
-__getattr__ = renamed(__name__, {"Conveyor": "ConveyorDriver"}, globals())
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"ConveyorSettings": ("ConveyorConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Conveyor": "ConveyorDriver"}, globals())
 
-__all__ = ["CONVEYOR", "ConveyorDriver", "ConveyorSettings", "UTILITIES"]
+__all__ = ["CONVEYOR", "ConveyorDriver", "ConveyorConfig", "UTILITIES"]

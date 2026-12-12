@@ -13,14 +13,16 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 
-def renamed(module: str, names: Mapping[str, str], namespace: Mapping[str, Any]) -> Callable[[str], Any]:
-    """A module `__getattr__` resolving each old name in `names` to the object `namespace[new name]`, warning."""
+def renamed(module: str, names: Mapping[str, str | tuple[str, str]], namespace: Mapping[str, Any]) -> Callable[[str], Any]:
+    """A module `__getattr__` resolving each old name in `names` to the object `namespace[new name]`, warning. A value
+    is the new name (the note is docs/peps/0008) or `(new name, note)`."""
 
     def __getattr__(name: str) -> Any:
-        new = names.get(name)
-        if new is None:
+        entry = names.get(name)
+        if entry is None:
             raise AttributeError(f"module {module!r} has no attribute {name!r}")
-        warnings.warn(f"{module}.{name} is {new} now (docs/peps/0008)", DeprecationWarning, stacklevel=2)
+        new, note = (entry, "docs/peps/0008") if isinstance(entry, str) else entry
+        warnings.warn(f"{module}.{name} is {new} now ({note})", DeprecationWarning, stacklevel=2)
         return namespace[new]
 
     return __getattr__

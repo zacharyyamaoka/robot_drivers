@@ -13,8 +13,8 @@ import pytest
 from robot_msgs import Msg
 
 from robot_drivers import SWITCH_LIGHT
-from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, COMPUTE, CONTRACTS, ENCODER, SERVO, ComputerSettings, ComputerState, IdealComputer
-from robot_drivers.compute import ReaderSettings
+from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, COMPUTE, CONTRACTS, ENCODER, SERVO, ComputerConfig, ComputerState, IdealComputer
+from robot_drivers.compute import ReaderConfig
 from robot_drivers.can_bus import CAN_BUS
 from robot_drivers.computer_parts import (
     COMPUTER_PARTS,
@@ -161,7 +161,7 @@ def test_compute_is_the_machine_itself_and_holds_none_of_its_parts() -> None:
 def test_each_computer_part_is_its_own_read_only_part_type(contract, make) -> None:
     assert COMPUTER_PARTS[contract.key] is contract
     assert contract.command_type is None and "identify" not in contract.utilities
-    assert issubclass(contract.settings_type, ReaderSettings) and contract.settings_type is not COMPUTE.settings_type
+    assert issubclass(contract.settings_type, ReaderConfig) and contract.settings_type is not COMPUTE.settings_type
     part = make()
     part.read()
     state = part.read()
@@ -182,10 +182,10 @@ def test_compute_messages_round_trip_and_are_robot_msgs_messages() -> None:
     computer = IdealComputer("host")
     computer.read()
     state = computer.read()
-    assert isinstance(state, Msg) and issubclass(ComputerSettings, ReaderSettings) and issubclass(ReaderSettings, Msg)
+    assert isinstance(state, Msg) and issubclass(ComputerConfig, ReaderConfig) and issubclass(ReaderConfig, Msg)
     assert ComputerState.from_dict(state.to_dict()) == state
-    back = computer.configure(ComputerSettings(sample_period=0.5))
-    assert ComputerSettings.from_dict(back.to_dict()) == back
+    back = computer.configure(ComputerConfig(sample_period=0.5))
+    assert ComputerConfig.from_dict(back.to_dict()) == back
     settings = [c.settings_type for c in (COMPUTE, *COMPUTER_PARTS.values())]
     assert len(set(settings)) == 7  # one per contract: a part's contract is told from its settings type
 

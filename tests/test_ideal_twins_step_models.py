@@ -12,13 +12,13 @@ import math
 import numpy as np
 import pytest
 from robot_msgs.control import GripperCommand, ServoCommand
-from robot_msgs.sensor import CameraSettings
+from robot_msgs.sensor import CameraConfig
 
 from robot_models import IntegratedServo
 from robot_models.actuators.servo.joint_models import ServoJoint, step_servo_joint
 from robot_models.conveyors.conveyor import models as conveyor_rungs
 from robot_models.end_effectors.gripper import models as gripper_rungs
-from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, CONVEYOR, ENCODER, GRIPPER, SERVO, ConveyorSettings, EncoderSettings, GripperSettings, IdealCamera, IdealConveyor, IdealEncoder, IdealGripper, IdealServo
+from robot_drivers import CAMERA_HYPERSPECTRAL, CAMERA_RGB, CAMERA_RGBD, CONVEYOR, ENCODER, GRIPPER, SERVO, ConveyorConfig, EncoderConfig, GripperConfig, IdealCamera, IdealConveyor, IdealEncoder, IdealGripper, IdealServo
 from robot_drivers.conformance import Case, run_case
 from robot_models.joint_model import JointMotion
 from robot_models.sensors.camera import models as camera_rungs
@@ -149,7 +149,7 @@ def test_encoder_rung_names_its_parameters():
 @pytest.mark.parametrize("parameters", [None, ENCODER_M1, ENCODER_M2], ids=["M0", "M1", "M2"])
 def test_encoder_conforms_at_every_rung(parameters):
     _assert_conformant(Case("ideal encoder", ENCODER, lambda: IdealEncoder("shaft", parameters=parameters),
-                            refused=EncoderSettings(filter_bandwidth=1e6)))
+                            refused=EncoderConfig(filter_bandwidth=1e6)))
 
 
 # --- gripper: end_effectors/gripper/models.py ------------------------------------------------------------------------
@@ -192,7 +192,7 @@ def test_gripper_m2_grip_force_is_the_contact_map():
 @pytest.mark.parametrize("parameters", [None, GRIPPER_M1, GRIPPER_M2], ids=["M0", "M1", "M2"])
 def test_gripper_conforms_at_every_rung(parameters):
     _assert_conformant(Case("ideal gripper", GRIPPER, lambda: IdealGripper("claw", parameters=parameters),
-                            refused=GripperSettings(max_effort=1e6)))
+                            refused=GripperConfig(max_effort=1e6)))
 
 
 # --- conveyor: conveyors/conveyor/models.py --------------------------------------------------------------------------
@@ -229,7 +229,7 @@ def test_conveyor_m2_friction_lags_the_ideal_belt():
 @pytest.mark.parametrize("parameters", [None, CONVEYOR_M2], ids=["M0", "M2"])
 def test_conveyor_conforms_at_every_rung(parameters):
     _assert_conformant(Case("ideal conveyor", CONVEYOR, lambda: IdealConveyor("belt", parameters=parameters),
-                            refused=ConveyorSettings(max_speed=100.0)))
+                            refused=ConveyorConfig(max_speed=100.0)))
 
 
 # --- camera: sensors/camera/models.py over sensors/camera_model.py ---------------------------------------------------
@@ -248,7 +248,7 @@ def test_camera_m0_lens_is_the_pinhole_rung():
                                              extrinsics=((0.0, 0.0, 0.0), (0.0, 0.0, 0.0)))
     assert camera.parameters == pinhole
     assert np.array_equal(camera.pixels(_points()), camera_rungs.pinhole_pixels(pinhole, _points()))
-    rendered = PinholeCameraModel.ideal(64, 48).render(IdealScene(depth_m=0.5), CameraSettings(exposure_time=0.004, gain=0.0))
+    rendered = PinholeCameraModel.ideal(64, 48).render(IdealScene(depth_m=0.5), CameraConfig(exposure_time=0.004, gain=0.0))
     level = rendered.pixels[..., 0]
     assert np.array_equal(camera.read().data[..., 0], np.round(level * 255).astype(np.uint8))
 
@@ -262,7 +262,7 @@ def test_camera_higher_rung_lens_and_frame(parameters, rung_pixels):
     lens = PinholeCameraModel(width=64, height=48, fx=60.0, fy=62.0, cx=31.5, cy=23.5, distortion=parameters.distortion,
                               **({"exposure_response": parameters.exposure_response}
                                  if isinstance(parameters, camera_rungs.ExposureLatencyParameters) else {}))
-    rendered = lens.render(IdealScene(depth_m=0.5), CameraSettings(exposure_time=0.004, gain=0.0))
+    rendered = lens.render(IdealScene(depth_m=0.5), CameraConfig(exposure_time=0.004, gain=0.0))
     frame = camera.read()
     assert np.array_equal(frame.color.data[..., 0], np.round(rendered.pixels[..., 0] * 255).astype(np.uint8))
     assert np.array_equal(frame.depth.data, rendered.depth_m.astype(np.float32))

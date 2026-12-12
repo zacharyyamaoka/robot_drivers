@@ -15,7 +15,7 @@ from robot_msgs.control import ServoCommand
 
 from robot_drivers.driver_rulers import DriverRulers
 from robot_drivers.generic import (
-    FirmwareSettings,
+    FirmwareConfig,
     FirmwareState,
     GenericServo,
     PdLoop,
@@ -24,7 +24,7 @@ from robot_drivers.generic import (
     step,
 )
 from robot_drivers.generic_spec import CAMERA_SPEC, SERVO_SPEC, rigid_hinge
-from robot_drivers.servo import ServoSettings
+from robot_drivers.servo import ServoConfig
 
 
 class TestGenericServoRulers(DriverRulers):
@@ -36,7 +36,7 @@ class TestGenericCameraRulers(DriverRulers):
 
 
 def _state(**settings) -> FirmwareState:
-    table = FirmwareSettings(**{"max_effort": 4.0, "max_velocity": 2.0, "watchdog_timeout": 0.1, **settings})
+    table = FirmwareConfig(**{"max_effort": 4.0, "max_velocity": 2.0, "watchdog_timeout": 0.1, **settings})
     return FirmwareState(settings=table, loop=PdLoop())
 
 
@@ -114,7 +114,7 @@ def test_latch_reads_the_first_joint_and_defaults_the_rest():
 def test_configure_refuses_above_the_limits_and_changes_nothing():
     servo = GenericServo("hinge", model=rigid_hinge(), velocity_limit=5.0)
     before = servo.settings()
-    for refused in (ServoSettings(max_effort=11.0), ServoSettings(max_velocity=6.0)):
+    for refused in (ServoConfig(max_effort=11.0), ServoConfig(max_velocity=6.0)):
         with pytest.raises(ValueError):
             servo.configure(refused)
     assert servo.settings() == before

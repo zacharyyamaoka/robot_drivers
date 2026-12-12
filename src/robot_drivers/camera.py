@@ -1,16 +1,16 @@
 """The camera's outside, one for every camera: rgb, rgbd and hyperspectral differ only in the frame `read()` returns.
 
     from robot_drivers import GenericRgbCameraDriver
-    from robot_msgs.sensor import CameraSettings
+    from robot_msgs.sensor import CameraConfig
     camera = GenericRgbCameraDriver("front")   # or GenericRgbdCameraDriver, GenericHyperspectralCameraDriver
     camera.read()                              # Image | RgbdFrame | SpectralFrame
     camera.camera_info()                       # robot_msgs CameraInfo
-    camera.configure(CameraSettings(exposure_time=0.004))
+    camera.configure(CameraConfig(exposure_time=0.004))
     camera.run("identify")                     # Identify (snapshot)
 
 WHY one outside (Zach, Daily Note 2026-11-29: "all cameras should look the same from the outside"; a sensor has no
 command(), "but it doesn't mean you don't write config information and other things to it"): the settings are robot_msgs'
-`CameraSettings` (exposure_time s, gain dB, white_balance K, ...), the same dataclass on every camera; a vendor knob is
+`CameraConfig` (exposure_time s, gain dB, white_balance K, ...), the same dataclass on every camera; a vendor knob is
 an extra setting, never a new call. A simulated camera advances one frame per `read()`.
 
 `RgbdFrame` is robot_msgs' `sensor.RgbdFrame` (since robot_msgs 0.29), re-exported here: the same class, so `isinstance`
@@ -27,7 +27,7 @@ from typing import Protocol, TypeVar, runtime_checkable
 
 import numpy as np
 # WHY re-exported, not a copy (2026-12-10, PEP 0005 stock change): like_keras records/transports only robot_msgs messages.
-from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
+from robot_msgs.sensor import CameraInfo, CameraConfig, Image, RgbdFrame
 from robot_msgs.std import Header
 
 from robot_models.interfaces.core import Part, UtilityResult
@@ -82,9 +82,9 @@ class CameraDriver(Part, Protocol[Frame]):
 
     def camera_info(self) -> CameraInfo: ...
 
-    def settings(self) -> CameraSettings: ...
+    def settings(self) -> CameraConfig: ...
 
-    def configure(self, changes: CameraSettings) -> CameraSettings: ...
+    def configure(self, changes: CameraConfig) -> CameraConfig: ...
 
     @utility(title="Check communication", effect="query",
              summary="take one frame and report its size and how fast it came")
@@ -139,7 +139,9 @@ CAMERA_DRIVERS: dict[str, type] = {"rgb": RgbCameraDriver, "rgbd": RgbdCameraDri
                                    "hyperspectral": HyperspectralCameraDriver}
 """Camera kind -> its driver type."""
 
-__getattr__ = renamed(__name__, {"Camera": "CameraDriver", "RgbCamera": "RgbCameraDriver",
+# WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.
+_SETTINGS_TO_CONFIG = {"CameraSettings": ("CameraConfig", "robot_msgs 0.37: Settings -> Config")}
+__getattr__ = renamed(__name__, {**_SETTINGS_TO_CONFIG, "Camera": "CameraDriver", "RgbCamera": "RgbCameraDriver",
                                  "RgbdCamera": "RgbdCameraDriver", "HyperspectralCamera": "HyperspectralCameraDriver"},
                       globals())
 

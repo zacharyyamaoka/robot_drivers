@@ -7,13 +7,13 @@ decorator adds only what no method can say (the part type, a kind, the viewer pa
     class ServoDriver(Part, Protocol):
         def read(self) -> ServoState: ...
         def command(self, command: ServoCommand) -> None: ...
-        def settings(self) -> ServoSettings: ...
-        def configure(self, changes: ServoSettings) -> ServoSettings: ...
+        def settings(self) -> ServoConfig: ...
+        def configure(self, changes: ServoConfig) -> ServoConfig: ...
 
         @utility(title="Identify (wiggle)", effect="moves", summary="a slow +-5 deg wiggle ...")
         def identify(self) -> UtilityResult: ...
 
-    ServoDriver.__contract__   # Contract("servo", ServoDriver, ServoSettings, ServoState, ServoCommand, (...), page=...)
+    ServoDriver.__contract__   # Contract("servo", ServoDriver, ServoConfig, ServoState, ServoCommand, (...), page=...)
     utilities_of(ServoDriver)  # (Utility("check_comms", ...), Utility("reboot", ...), Utility("identify", ...))
 
 Read from the body: `read()`'s return (the read type), `settings()`'s return (the settings type), `command()`'s argument
@@ -24,7 +24,7 @@ member like any call: a driver answers `driver.identify()` as well as `driver.ru
 docs/peps/0016), so no driver repo adds anything to conform.
 
 WHY (Zach, 2026-12-11: "I think instead of like servo all capitals, we should just call like it a servo driver... isn't
-the protocol literally the contract?"): the hand-written `SERVO = Contract("servo", Servo, ServoSettings, ...)` repeated
+the protocol literally the contract?"): the hand-written `SERVO = Contract("servo", Servo, ServoConfig, ...)` repeated
 what the protocol already said, and nine of sixteen protocols under-declared it (one generic Camera, untyped computer
 part settings), so the Contract was the only place the truth lived. Now the protocol says it once and the Contract,
 which robot_models, like_keras components and RobotDx keep reading unchanged, is derived. Zach, same day: utilities are
