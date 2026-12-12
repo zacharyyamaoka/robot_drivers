@@ -379,7 +379,7 @@ def test_a_misshapen_utility_is_red(tmp_path, bad):
 
 
 def test_needs_owner_defaults_to_true(tmp_path):
-    make_repo(tmp_path, toml=with_utility('\n[[driver.utility]]\nname = "reboot"\ntitle = "Reboot"\nsummary = "Reboot it"\n'
+    make_repo(tmp_path, toml=with_utility('\n[[driver.utility]]\nname = "power_cycle"\ntitle = "Power cycle"\nsummary = "Power cycle it"\n'
                                           'side_effect = "interrupts"\n'))
     assert next(iter(discover([tmp_path]))).utilities[0].needs_owner is True
 
@@ -455,8 +455,8 @@ def test_ownerless_requires_module(tmp_path):
     assert seen == [["driver_fake.ownerless"]]
     assert any("driver_fake.ownerless" in p and "ModuleNotFoundError" in p for p in problems), problems
     # a needs-owner utility runs in its owner: no module, nothing to import
-    assert red(make_repo(tmp_path / "owned", toml=with_utility('\n[[driver.utility]]\nname = "reboot"\ntitle = "Reboot"\n'
-                                                                'summary = "Reboot it"\nside_effect = "interrupts"\n')),
+    assert red(make_repo(tmp_path / "owned", toml=with_utility('\n[[driver.utility]]\nname = "power_cycle"\ntitle = "Power cycle"\n'
+                                                                'summary = "Power cycle it"\nside_effect = "interrupts"\n')),
                [tmp_path / "owned"], modules=broken) == []
 
 

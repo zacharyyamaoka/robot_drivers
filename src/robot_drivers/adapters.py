@@ -41,7 +41,6 @@ from robot_drivers.camera import CAMERA_FRAMES
 from robot_drivers.conveyor import ConveyorSettings
 from robot_drivers.encoder import EncoderSettings
 from robot_drivers.gripper import GripperSettings
-from robot_drivers.driver_type import UtilityCalls
 from robot_drivers.servo import ServoDriver, ServoSettings
 
 SERVO_SETTING_NAMES: Mapping[str, tuple[str, float]] = {"max_effort": ("cap_nm", 1.0), "watchdog_timeout": ("watchdog_s", 1.0)}
@@ -105,7 +104,7 @@ class _OnHardwareInterface:
         self.hw.close()
 
 
-class HardwareInterfaceServo(UtilityCalls, _OnHardwareInterface, ActuatorBase):
+class HardwareInterfaceServo(_OnHardwareInterface, ActuatorBase):
     """One joint of a robot_msgs HardwareInterface as a `ServoDriver`. `joint` None = its only joint (refused if it has more)."""
 
     settings_type = ServoSettings
@@ -151,7 +150,7 @@ class HardwareInterfaceServo(UtilityCalls, _OnHardwareInterface, ActuatorBase):
         return wiggle(self, amplitude_rad=math.radians(5.0), cycles=3, hz=1.0, period_s=self.period_s)
 
 
-class HardwareInterfaceCamera(UtilityCalls, _OnHardwareInterface, PartBase):
+class HardwareInterfaceCamera(_OnHardwareInterface, PartBase):
     """A camera behind a robot_msgs HardwareInterface (its backend answers `capture()`, as run_hw_sequence reads it) as a
     `CameraDriver` of `kind`. `camera_info` is what the camera reports (a CameraInfo, or a function returning one); `frame`
     turns the backend's capture into the kind's frame (None: the capture is that frame already)."""
@@ -213,7 +212,7 @@ class _OnServo:
         return record.replace(path=self.name, mode=self.status())  # type: ignore[attr-defined]
 
     def _servo_reset(self) -> None:
-        result = self.servo.run("reset")
+        result = self.servo.run("reboot")
         if not result.ok:
             raise RuntimeError(f"the servo's reset failed: {result.message}")
 
@@ -221,7 +220,7 @@ class _OnServo:
         self.servo.close()
 
 
-class ServoGripper(UtilityCalls, _OnServo, ActuatorBase):
+class ServoGripper(_OnServo, ActuatorBase):
     """A hinge claw: each moving jaw's tip is `jaw_reach_m` from the hinge, so the aperture is
     ``moving_jaws * reach * sin(angle)`` (angle 0 = shut; 2 for two mirrored jaws, 1 for a jaw against a fixed finger)
     and the grip force at the tip is ``torque / reach``. `max_effort` (N) caps the servo's torque; the
@@ -275,7 +274,7 @@ class ServoGripper(UtilityCalls, _OnServo, ActuatorBase):
         return {"start_m": start, "twitch_m": twitch, "end_m": float(np.asarray(self.read().position, dtype=float)[0])}
 
 
-class ServoConveyor(UtilityCalls, _OnServo, ActuatorBase):
+class ServoConveyor(_OnServo, ActuatorBase):
     """A belt on a drum of `drum_radius_m` turned by `servo`. The belt speed is the drive's job here: it ramps at
     `acceleration` up to `max_speed` (the conveyor's settings, kept by this driver) and integrates the drum's position
     target, because today's simulated servos take no velocity-only command (a NaN position)."""
@@ -338,7 +337,7 @@ class ServoConveyor(UtilityCalls, _OnServo, ActuatorBase):
         return {"travel_m": round(float(np.asarray(self.read().position, dtype=float)[0]) - start, 6)}
 
 
-class ServoEncoder(UtilityCalls, _OnServo, PartBase):
+class ServoEncoder(_OnServo, PartBase):
     """The encoder on a servo's shaft, read only: the servo's position minus `zero_offset`. No filter here (the servo's
     own velocity is passed through), so `filter_bandwidth` is not supported (None)."""
 

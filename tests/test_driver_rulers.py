@@ -50,7 +50,7 @@ def _run(tmp_path: Path, body: str) -> dict[str, str]:
             open({str(report)!r}, "w").write(json.dumps(OUTCOMES))
     """), encoding="utf-8")
     subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "outcomes_plugin",
-                    str(test_file)], cwd=tmp_path, env={**__import__("os").environ, "PYTHONPATH": str(tmp_path)},
+                    str(test_file)], cwd=tmp_path, env={**__import__("os").environ, "PYTHONPATH": __import__("os").pathsep.join(filter(None, [str(tmp_path), __import__("os").environ.get("PYTHONPATH")]))},
                    capture_output=True, text=True, timeout=300)
     return json.loads(report.read_text())
 
@@ -157,7 +157,7 @@ INNER_SERVO = """
 def test_a_driver_that_declares_its_inner_seam_gets_the_rulers_there_too(tmp_path):
     outcomes = _run(tmp_path, INNER_SERVO)
     assert outcomes["TestInnerRulers::test_inner_model_conformance[command]"] == "passed"
-    assert outcomes["TestInnerRulers::test_inner_model_conformance[reset]"] == "passed"
+    assert outcomes["TestInnerRulers::test_inner_model_conformance[reboot]"] == "passed"
     assert outcomes["TestInnerRulers::test_an_inner_model_that_ignores_commands_fails_conformance"] == "passed"
     assert "failed" not in outcomes.values(), outcomes
 

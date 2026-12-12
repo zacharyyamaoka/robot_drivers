@@ -207,7 +207,7 @@ class _OverfullComputer(IdealComputer):
 
 
 MUTANTS = [
-    (Case("reset keeps settings", SERVO, lambda: _NoReset("hinge")), "reset"),
+    (Case("reboot keeps settings", SERVO, lambda: _NoReset("hinge")), "reboot"),
     (Case("servo that never moves", SERVO, lambda: _Laggy("hinge")), "command"),
     (Case("camera that starts a thread", CAMERA_RGB, lambda: _Threaded("front", "rgb")), "no_threads"),
     (Case("rgb camera with a depth frame", CAMERA_RGB, lambda: _WrongFrame("front", "rgb")), "read"),
@@ -241,7 +241,7 @@ def test_the_suite_never_acts_on_a_real_part() -> None:
         simulated = False
 
     outcomes = _outcomes(Case("a real servo", SERVO, lambda: Real("hinge")))
-    for name in ("command", "configure", "configure_refuses", "reset", "identify"):
+    for name in ("command", "configure", "configure_refuses", "reboot", "identify"):
         assert outcomes[name] == "n/a", (name, outcomes[name])
 
 

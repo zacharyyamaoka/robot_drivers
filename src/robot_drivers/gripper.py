@@ -53,16 +53,17 @@ class GripperDriver(Part, Protocol):
     @utility(title="Check communication", effect="query", summary="read its width once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts",
+    @utility(title="Reboot…", effect="interrupts",
              summary="restart it: live settings return to the stored ones, the jaws stop")
-    def reset(self) -> UtilityResult: ...
+    def reboot(self) -> UtilityResult: ...
 
     @utility(title="Identify (twitch)", effect="moves", summary="open the jaws a few millimetres and back")
     def identify(self) -> UtilityResult: ...
 
 
 UTILITIES = utilities_of(GripperDriver)
-CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 GRIPPER = GripperDriver.__contract__
 

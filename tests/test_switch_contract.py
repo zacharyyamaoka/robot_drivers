@@ -67,7 +67,7 @@ def test_the_outside_is_registered_and_resolved_by_kind() -> None:
     assert SWITCH_LIGHT.key == "switch/light" and CONTRACTS["switch/light"] is SWITCH_LIGHT
     assert (SWITCH_LIGHT.read_type, SWITCH_LIGHT.command_type, SWITCH_LIGHT.settings_type) == (
         SwitchState, SwitchCommand, SwitchSettings)
-    assert SWITCH_LIGHT.utilities == ("check_comms", "reset", "identify")
+    assert SWITCH_LIGHT.utilities == ("check_comms", "reboot", "identify")  # WHY reboot: robot_models PEP 0016
     assert CONTRACT_BY_TYPE["light"] is SWITCH_LIGHT
     lamps = IdealSwitch("lamps")
     assert isinstance(lamps, Switch) and lamps.kind == "light"

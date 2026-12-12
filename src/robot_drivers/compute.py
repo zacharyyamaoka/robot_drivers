@@ -21,7 +21,7 @@ owns: the host name and board, how long it has been up, the kernel's load averag
 the system clock's sync and the filesystems (the operating system's, which may span drives: a ZFS pool over four disks).
 
 Read-only: no `command()` and no physics. Its settings are the reader's own (how long loads and rates are averaged over);
-nothing here changes the computer. `reset` restarts the reader, never the computer. No `identify`: a computer has no
+nothing here changes the computer. `reboot` restarts the reader, never the computer. No `identify`: a computer has no
 harmless way to show itself (RobotDx's rule, as an encoder).
 
 WHY robot_msgs `Msg` types: a like_keras component's ports need a wire layout (robotparts PEP 0010 §6,
@@ -189,9 +189,9 @@ class ReaderUtilities(Part, Protocol):
     @utility(title="Check communication", effect="query", summary="read the part once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts",
+    @utility(title="Reboot…", effect="interrupts",
              summary="restart the reader: its settings return to the stored ones (the hardware is not restarted)")
-    def reset(self) -> UtilityResult: ...
+    def reboot(self) -> UtilityResult: ...
 
 
 @driver_type("compute", page=COMPUTE_PAGE)
@@ -207,7 +207,8 @@ class ComputeDriver(ReaderUtilities, Protocol):
 
 
 UTILITIES = utilities_of(ReaderUtilities)
-CHECK_COMMS, RESET = UTILITIES
+CHECK_COMMS, REBOOT = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 COMPUTE = ComputeDriver.__contract__
 

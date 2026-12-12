@@ -43,9 +43,9 @@ class ServoDriver(Part, Protocol):
              summary="read it once and report the joint that answered and how fast")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts",
+    @utility(title="Reboot…", effect="interrupts",
              summary="restart it: live settings return to the stored ones, the joint stops")
-    def reset(self) -> UtilityResult: ...
+    def reboot(self) -> UtilityResult: ...
 
     @utility(title="Identify (wiggle)", effect="moves",
              summary="a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started")
@@ -53,7 +53,8 @@ class ServoDriver(Part, Protocol):
 
 
 UTILITIES = utilities_of(ServoDriver)
-CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 SERVO = ServoDriver.__contract__
 """The servo's Contract, derived from `ServoDriver` (docs/peps/0008); kept for the code that reads a Contract."""

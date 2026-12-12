@@ -50,12 +50,13 @@ class EncoderDriver(Part, Protocol):
     @utility(title="Check communication", effect="query", summary="read the angle once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts", summary="restart it: live settings return to the stored ones")
-    def reset(self) -> UtilityResult: ...
+    @utility(title="Reboot…", effect="interrupts", summary="restart it: live settings return to the stored ones")
+    def reboot(self) -> UtilityResult: ...
 
 
 UTILITIES = utilities_of(EncoderDriver)
-CHECK_COMMS, RESET = UTILITIES
+CHECK_COMMS, REBOOT = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 ENCODER = EncoderDriver.__contract__
 

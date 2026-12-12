@@ -42,11 +42,15 @@ become real methods on the protocol, not a `utilities=` argument.
   `settings()` / `configure()` on the computer parts.
 - `@driver_type(part_type, *, page=None, kind="")` (`robot_drivers/driver_type.py`) derives the robot_models
   `Contract` from the protocol body (`read()` return, `settings()` return, `command()` argument, the `@utility`
-  methods) and stores it as `Protocol.__contract__`. robot_models is unchanged; `SERVO`, `CAMERA_RGBD`, … are now
-  `ServoDriver.__contract__`, …, equal field by field to the hand-written ones (`tests/test_protocol_is_contract.py`).
+  methods) and stores it as `Protocol.__contract__`. `SERVO`, `CAMERA_RGBD`, … are now `ServoDriver.__contract__`, …,
+  equal field by field to the hand-written ones except the one rename below (`tests/test_protocol_is_contract.py`).
 - Each standard utility is a public protocol method marked `@utility(title=, effect=, summary=)`; the Contract's
-  utility tuple and each module's `UTILITIES` are derived from them. `UtilityCalls` gives a `PartBase` driver
-  `driver.identify()` == `driver.run("identify")`; `run()` stays the path RobotDx and the components call.
+  utility tuple and each module's `UTILITIES` are derived from them. robot_models' `PartBase` answers them as
+  methods (`driver.identify()` == `driver.run("identify")`; robot_models PEP 0016, branch
+  `lane/partbase-utility-methods`, which this branch needs); `run()` stays the path RobotDx and the components call.
+- The standard utility `reset` is `reboot` ("Reboot…"), RobotDx's word for restarting a device (its own `reset` is
+  its recovery ladder; on the inner-model seam `reset()` means back to the built sim state). `run("reset")` still
+  works, warning; a driver's `_reset` still implements it. `contracts.json` changed only in that name and title.
 - A small metaclass (`DriverTypeMeta`, set by the decorator) keeps `__contract__` out of the members a driver must
   carry, so a protocol extending a driver type (`FocDriver(ServoDriver, Protocol)`) still matches its drivers.
 - Stock drivers are `Generic<Type>Driver` (`robot_drivers/ideal.py`); `GenericServoDriver` is the FOC driver with the
@@ -58,7 +62,8 @@ become real methods on the protocol, not a `utilities=` argument.
 ## Consequences
 
 - One name per idea; a mismatch between a protocol's hints and its Contract is impossible.
-- Utility methods are protocol members, so an implementation outside robot_drivers that subclasses robot_models'
-  `PartBase` directly (driver_moteus' parts, driver-iot-relay) is not `isinstance` of the new protocol until it adds
-  the methods (one line: put `robot_drivers.UtilityCalls` first in its bases). Listed in the lane's handoff.
+- Utility methods are protocol members; every driver built on robot_models' `PartBase` has them from the base
+  (robot_models PEP 0016), so no driver repo edits to conform. The two branches land together, robot_models first.
+- Readers of `contracts.json` or of a utility's name (RobotDx, robot_components' describe) see `reboot` where they saw
+  `reset`.
 - Downstream repos migrate names at their own pace; the deprecation warnings tell them what to change.

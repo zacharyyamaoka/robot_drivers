@@ -78,7 +78,7 @@ def run_exchange(part: Any, exchange: Exchange) -> dict[str, Any]:
         if exchange.op == "configure":
             back = part.configure(part.settings_type(**(exchange.settings or {})))
         elif exchange.op == "reset":
-            part.run("reset")
+            part.run("reboot")  # WHY reboot: a recorded "reset" op is the outside restart, named reboot since PEP 0008
             back = part.settings()
         else:
             back = part.settings()

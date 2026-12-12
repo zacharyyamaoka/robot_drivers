@@ -14,13 +14,14 @@ decorator adds only what no method can say (the part type, a kind, the viewer pa
         def identify(self) -> UtilityResult: ...
 
     ServoDriver.__contract__   # Contract("servo", ServoDriver, ServoSettings, ServoState, ServoCommand, (...), page=...)
-    utilities_of(ServoDriver)  # (Utility("check_comms", ...), Utility("reset", ...), Utility("identify", ...))
+    utilities_of(ServoDriver)  # (Utility("check_comms", ...), Utility("reboot", ...), Utility("identify", ...))
 
 Read from the body: `read()`'s return (the read type), `settings()`'s return (the settings type), `command()`'s argument
 (the command type; None when the protocol has no `command`: a sensor), and the standard utilities, one public method
 each, marked `@utility` with the metadata a person reads (title, summary, side effect). A utility method is a protocol
-member like any call: a driver answers `driver.identify()` as well as `driver.run("identify")` (`UtilityCalls` gives a
-`PartBase` driver both, from its `UTILITIES`).
+member like any call: a driver answers `driver.identify()` as well as `driver.run("identify")`. robot_models'
+`PartBase` gives every driver built on it `check_comms()`, `reboot()` and `identify()`, each `run(name)` (robot_models
+docs/peps/0016), so no driver repo adds anything to conform.
 
 WHY (Zach, 2026-12-11: "I think instead of like servo all capitals, we should just call like it a servo driver... isn't
 the protocol literally the contract?"): the hand-written `SERVO = Contract("servo", Servo, ServoSettings, ...)` repeated
@@ -152,29 +153,5 @@ def contract(protocol: type) -> Contract:
     return found
 
 
-def _utility_call(name: str) -> Callable[[Any], UtilityResult]:
-    def call(self: Any) -> UtilityResult:
-        return self.run(name)
-
-    call.__name__ = call.__qualname__ = name
-    call.__doc__ = f"Run the {name!r} utility: the same as `run({name!r})` (a failure is the result, never raised)."
-    return call
-
-
-class UtilityCalls:
-    """Mixin for a `PartBase` driver: one public method per utility in the class's `UTILITIES`
-    (`driver.identify()` is `driver.run("identify")`), so it answers its protocol's utility methods.
-
-    WHY through `run()` and not straight to `_identify`: `run` is the one path RobotDx and the like_keras components
-    call; it turns a failure into a result, refuses on a closed part and reopens one after `reset`. A direct call takes
-    the same path, so the two can never disagree. robot_models' PartBase is unchanged (the brief: no robot_models edit)."""
-
-    def __init_subclass__(cls, **kwargs: Any) -> None:
-        super().__init_subclass__(**kwargs)
-        for each in getattr(cls, "UTILITIES", ()):
-            if not hasattr(cls, each.name):
-                setattr(cls, each.name, _utility_call(each.name))
-
-
-__all__ = ["CONTRACT_ATTRIBUTE", "DriverTypeMeta", "UtilityCalls", "contract", "contract_of_protocol", "driver_type",
-           "utilities_of", "utility"]
+__all__ = ["CONTRACT_ATTRIBUTE", "DriverTypeMeta", "contract", "contract_of_protocol", "driver_type", "utilities_of",
+           "utility"]

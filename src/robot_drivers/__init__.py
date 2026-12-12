@@ -10,18 +10,18 @@
 
 | protocol | read() | command() | settings | utilities |
 |---|---|---|---|---|
-| ServoDriver | ServoState | ServoCommand | ServoSettings | check_comms, reset, identify (wiggle) |
-| RgbCameraDriver / RgbdCameraDriver / HyperspectralCameraDriver | Image / RgbdFrame / SpectralFrame (+ camera_info()) | none | robot_msgs CameraSettings | check_comms, reset, identify (snapshot) |
-| GripperDriver | JointState (width m, force N) | GripperCommand | GripperSettings | check_comms, reset, identify (twitch) |
-| ConveyorDriver | JointState (travel m, speed m/s) | ServoCommand (velocity m/s) | ConveyorSettings | check_comms, reset, identify (jog) |
-| EncoderDriver | JointState (angle rad) | none | EncoderSettings | check_comms, reset |
-| ComputeDriver | ComputerState | none | ComputerSettings | check_comms, reset |
-| CpuDriver / MemoryDriver / GpuDriver / FanDriver / DiskDriver / NetworkInterfaceDriver | their *State | none | their *Settings | check_comms, reset |
-| CanBusDriver | robot_msgs CanBusStatus | none | robot_msgs CanBusSettings | check_comms, reset, identify (address) |
-| SwitchDriver (kind light) | robot_msgs SwitchState (on) | robot_msgs SwitchCommand (on/off) | robot_msgs SwitchSettings | check_comms, reset, identify (flash) |
+| ServoDriver | ServoState | ServoCommand | ServoSettings | check_comms, reboot, identify (wiggle) |
+| RgbCameraDriver / RgbdCameraDriver / HyperspectralCameraDriver | Image / RgbdFrame / SpectralFrame (+ camera_info()) | none | robot_msgs CameraSettings | check_comms, reboot, identify (snapshot) |
+| GripperDriver | JointState (width m, force N) | GripperCommand | GripperSettings | check_comms, reboot, identify (twitch) |
+| ConveyorDriver | JointState (travel m, speed m/s) | ServoCommand (velocity m/s) | ConveyorSettings | check_comms, reboot, identify (jog) |
+| EncoderDriver | JointState (angle rad) | none | EncoderSettings | check_comms, reboot |
+| ComputeDriver | ComputerState | none | ComputerSettings | check_comms, reboot |
+| CpuDriver / MemoryDriver / GpuDriver / FanDriver / DiskDriver / NetworkInterfaceDriver | their *State | none | their *Settings | check_comms, reboot |
+| CanBusDriver | robot_msgs CanBusStatus | none | robot_msgs CanBusSettings | check_comms, reboot, identify (address) |
+| SwitchDriver (kind light) | robot_msgs SwitchState (on) | robot_msgs SwitchCommand (on/off) | robot_msgs SwitchSettings | check_comms, reboot, identify (flash) |
 
 Every part also answers `status()`, `diagnostics()`, `utilities()`, `run(name, dry_run=False)` and `close()`; each
-utility is also a method of its own (`driver.reset()`). The stock driver of each is `Generic<Type>Driver`.
+utility is also a method of its own (`driver.reboot()`). The stock driver of each is `Generic<Type>Driver`.
 
 WHY a package of its own (Zach, 2026-12-10): "I am proposing a new robot_drivers package. we use the types from robot
 models ... we just make different protocols for the drivers and the acceptance tests for each of them ... anything that
@@ -48,7 +48,7 @@ from robot_models.interfaces.core import (
 )
 
 # isort: split
-from robot_drivers.driver_type import UtilityCalls, contract, driver_type, utilities_of, utility
+from robot_drivers.driver_type import contract, driver_type, utilities_of, utility
 
 # isort: split
 from robot_drivers.camera import (
@@ -140,7 +140,7 @@ __all__ = [
     "GenericComputeDriver", "GenericCpuDriver", "GenericMemoryDriver", "GenericGpuDriver", "GenericFanDriver",
     "GenericDiskDriver", "GenericNetworkInterfaceDriver", "GenericCanBusDriver", "GenericSwitchDriver",
     "GenericFOCDriver", "GenericCamera",
-    "check", "Report", "driver_type", "utility", "utilities_of", "contract", "UtilityCalls", "DRIVER_TYPES",
+    "check", "Report", "driver_type", "utility", "utilities_of", "contract", "DRIVER_TYPES",
     # messages, settings and the shared vocabulary
     "CAMERA_DRIVERS", "CAMERA_FRAMES", "ComputerSettings", "ComputerState", "ConveyorSettings", "EncoderSettings",
     "GripperSettings", "ReaderSettings", "RgbdFrame", "ServoSettings", "SpectralFrame", "SwitchSettings", "SWITCH_KINDS",

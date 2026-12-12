@@ -17,7 +17,7 @@ WHY no nesting here: which computer holds which GPU (a PCIe slot), which fan hea
 sits in, is RobotDx's connection tree, discovered; a contract or a page never encodes it. The machine's own readings (host
 name, board, uptime, load average, clock, filesystems) are COMPUTE's (`interfaces.compute`).
 
-Each part is read-only: no `command()`, no `identify`; utilities check_comms and reset (the reader, never the hardware);
+Each part is read-only: no `command()`, no `identify`; utilities check_comms and reboot (the reader, never the hardware);
 settings are the reader's own (`ReaderSettings`' one field, `sample_period`; a subclass per contract: `CpuSettings`, ...). Units as `interfaces.compute`: B, B/s, bit/s, Hz,
 W, s, degC, %, rpm; a field a reader cannot read on this host is None, never a made-up 0.
 """

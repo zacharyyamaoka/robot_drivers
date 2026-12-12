@@ -184,7 +184,7 @@ class FocDriverRulers:
         driver, _, clock = made
         self._hold(driver, clock, TARGET_RAD, 0.2)
         assert abs(_position(driver)) > 1e-3, "it moved before the reset"
-        assert driver.run("reset").ok
+        assert driver.run("reboot").ok
         assert math.isclose(_position(driver), 0.0, abs_tol=1e-9), "back at its start"
 
     def test_something_that_is_no_model_is_refused(self):

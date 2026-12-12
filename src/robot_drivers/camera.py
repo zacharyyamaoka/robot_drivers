@@ -90,16 +90,17 @@ class CameraDriver(Part, Protocol[Frame]):
              summary="take one frame and report its size and how fast it came")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts",
+    @utility(title="Reboot…", effect="interrupts",
              summary="restart the camera: the stream drops and comes back at the stored settings")
-    def reset(self) -> UtilityResult: ...
+    def reboot(self) -> UtilityResult: ...
 
     @utility(title="Identify (snapshot)", effect="interrupts", summary="take one frame and report what it shows")
     def identify(self) -> UtilityResult: ...
 
 
 UTILITIES = utilities_of(CameraDriver)
-CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 
 # WHY one protocol per kind (proposal B, 2026-12-11): with one Camera[Frame] the read type was a TypeVar and the kind

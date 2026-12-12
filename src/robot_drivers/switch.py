@@ -56,15 +56,16 @@ class SwitchDriver(Part, Protocol):
     @utility(title="Check communication", effect="query", summary="ask the device whether it is on")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="changes", summary="switch it off and return the settings to the stored ones")
-    def reset(self) -> UtilityResult: ...
+    @utility(title="Reboot…", effect="changes", summary="switch it off and return the settings to the stored ones")
+    def reboot(self) -> UtilityResult: ...
 
     @utility(title="Identify (flash)", effect="changes", summary="flip it for one second, then put it back as it was")
     def identify(self) -> UtilityResult: ...
 
 
 UTILITIES = utilities_of(SwitchDriver)
-CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 SWITCH_LIGHT = SwitchDriver.__contract__
 

@@ -320,19 +320,30 @@ def check_dry_run(case: Case) -> None:
             assert same_value(_position(part), position), "a dry run moved the part"
 
 
-def check_reset(case: Case) -> None:
+def _restart_name(contract: Contract) -> str:
+    # WHY two names (robot_models docs/peps/0016): an outside restarts with `reboot` (RobotDx's word for restarting a
+    # device); an inner model goes back to how it was built with `reset`.
+    return "reboot" if "reboot" in contract.utilities else "reset"
+
+
+def check_reboot(case: Case) -> None:
+    """`reboot` (an inner model's `reset`) brings the part back at its initial settings, online and reading."""
+    name = _restart_name(case.contract)
     with _Opened(case) as part:
         _simulated(part)
         initial = part.settings()
         part.read()
         part.configure(_derived_change(part, case))
-        result = part.run("reset")
-        assert result.ok and result.name == "reset", f"reset: {result}"
+        result = part.run(name)
+        assert result.ok and result.name == name, f"{name}: {result}"
         lost = _same_settings(initial, part.settings())
-        assert not lost, f"after reset these settings did not return to the part's initial ones: {lost}"
-        assert part.status() != "offline", "reset left the part offline"
+        assert not lost, f"after {name} these settings did not return to the part's initial ones: {lost}"
+        assert part.status() != "offline", f"{name} left the part offline"
         part.read()
-        assert part.status() == "operational", f"after reset and a read: {part.status()!r}"
+        assert part.status() == "operational", f"after {name} and a read: {part.status()!r}"
+
+
+check_reset = check_reboot  # WHY kept: driver repos import it by its old name (driver_moteus test_shared_mujoco_world)
 
 
 def check_identify(case: Case) -> None:
@@ -668,7 +679,7 @@ _ALL: tuple[Check, ...] = tuple(
     for fn in (
         check_surface, check_no_threads, check_utilities, check_lifecycle, check_diagnostics, check_read,
         check_camera_info, check_command, check_settings, check_configure, check_configure_refuses, check_check_comms,
-        check_unknown_utility, check_dry_run, check_reset, check_identify, check_encoder_zero,
+        check_unknown_utility, check_dry_run, check_reboot, check_identify, check_encoder_zero,
     )
 )
 

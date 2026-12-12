@@ -4,6 +4,9 @@ and the upper-case constants are those derived contracts, equal field by field t
 WHY pinned literally (Zach, 2026-12-11: "isn't the protocol literally the contract?"): the snapshot below was captured
 from main @ fbd9101 BEFORE the protocols were renamed and decorated, so a derivation that drifts from the hand-written
 contract (a settings type, a utility, a page) fails here, not in a downstream like_keras component or RobotDx page.
+
+One deliberate change since the snapshot: the standard utility `reset` is `reboot` (robot_models docs/peps/0016,
+RobotDx's action vocabulary: `reboot` restarts the device, `reset` is RobotDx's own recovery ladder).
 """
 
 from __future__ import annotations
@@ -15,8 +18,8 @@ import pytest
 import robot_drivers
 
 # key -> (new protocol, old protocol name, part_type, settings, read, command, utilities, kind, page title, signature)
-_STANDARD = ("check_comms", "reset", "identify")
-_READER = ("check_comms", "reset")
+_STANDARD = ("check_comms", "reboot", "identify")  # WHY reboot: renamed from reset (robot_models PEP 0016)
+_READER = ("check_comms", "reboot")
 SNAPSHOT = {
     "servo": ("ServoDriver", "robot_drivers.servo:Servo", "servo", "robot_msgs.control.servo_settings:ServoSettings",
               "robot_msgs.control.servo_state:ServoState", "robot_msgs.control.servo_command:ServoCommand", _STANDARD,

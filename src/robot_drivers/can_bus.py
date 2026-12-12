@@ -6,7 +6,7 @@
     status = bus.read()                                  # CanBusStatus: state, frame/error counts, bitrates, adapter
     status.state                                         # "active" / "warning" / "passive" / "bus_off"
     bus.configure(CanBusSettings(nominal_bitrate=5e5))   # the settings as they read back
-    bus.run("reset")                                     # UtilityResult: the controller restarts, back to active
+    bus.reboot()                                         # UtilityResult: the controller restarts, back to active
 
 Sensor-like: `read()` returns robot_msgs `CanBusStatus`, `settings()` robot_msgs `CanBusSettings`, and there is no
 `command()`. Frames on the bus are the servos' business (each servo part owns its own traffic); this part reports the
@@ -34,7 +34,7 @@ from robot_msgs.std import Header
 from robot_models.interfaces.base import PartBase
 from robot_models.interfaces.core import Part, UtilityResult
 from robot_drivers._renames import renamed
-from robot_drivers.driver_type import UtilityCalls, driver_type, utilities_of, utility
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 from robot_drivers.pages import CAN_BUS_PAGE
 
 # ISO 11898-1 fault confinement thresholds on the transmit / receive error counters (TEC / REC).
@@ -70,10 +70,10 @@ class CanBusDriver(Part, Protocol):
              summary="ask the adapter for its bus status once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts",
+    @utility(title="Reboot…", effect="interrupts",
              summary="restart the adapter's CAN controller: bus settings return to the stored ones, the error counters "
                      "clear and a bus-off controller rejoins the bus; frames in flight are lost")
-    def reset(self) -> UtilityResult: ...
+    def reboot(self) -> UtilityResult: ...
 
     @utility(title="Identify (address)", effect="query",
              summary="report which adapter this is (its device address: serial number, USB port) without sending "
@@ -82,7 +82,8 @@ class CanBusDriver(Part, Protocol):
 
 
 UTILITIES = utilities_of(CanBusDriver)
-CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 CAN_BUS = CanBusDriver.__contract__
 
@@ -90,10 +91,10 @@ CAN_BUS = CanBusDriver.__contract__
 # WHY here and not in ideal.py: the M0 lives beside its contract, so the contract lands as one self-contained module.
 
 
-class GenericCanBusDriver(UtilityCalls, PartBase):
+class GenericCanBusDriver(PartBase):
     """A made-up CAN-FD bus at 1 Mbit/s arbitration and 5 Mbit/s data, `frame_rate_hz` frames each way. Each `read()`
     advances one `period_s`: the frame counts grow, the transmit error counter grows by `tx_errors_per_read` (0: a
-    healthy bus), and the state follows the counters (`bus_state`). `reset` restarts the controller: stored
+    healthy bus), and the state follows the counters (`bus_state`). `reboot` restarts the controller: stored
     settings, counters cleared, back to active. Refuses an arbitration bitrate above 1 Mbit/s (ISO 11898-1's ceiling)
     and a data bitrate slower than arbitration."""
 

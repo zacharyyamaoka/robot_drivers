@@ -42,7 +42,7 @@ def test_the_utility_tuple_is_derived_from_the_decorated_methods():
 def test_the_contract_is_never_a_member_a_driver_must_carry():
     assert "__contract__" not in ServoDriver.__protocol_attrs__
     assert "__contract__" not in FocDriver.__protocol_attrs__  # a protocol extending a driver type
-    assert {"check_comms", "reset", "identify"} <= ServoDriver.__protocol_attrs__  # the utilities ARE members
+    assert {"check_comms", "reboot", "identify"} <= ServoDriver.__protocol_attrs__  # the utilities ARE members
 
 
 def test_a_protocol_extending_a_driver_type_still_matches_its_drivers():
@@ -138,11 +138,19 @@ def test_every_stock_driver_and_adapter_is_its_protocol_utilities_included(key):
             assert isinstance(result, UtilityResult) and result.name == name, (type(driver).__name__, name, result)
 
 
+def test_run_reset_still_reboots_with_a_warning():
+    # WHY: RobotDx, the components and every driver repo call run("reset") today (robot_models PEP 0016 keeps the alias)
+    servo = GenericServoDriver("hinge")
+    with pytest.warns(DeprecationWarning, match="reboot"):
+        result = servo.run("reset")
+    assert result.ok and result.name == "reboot"
+
+
 def test_a_utility_method_takes_the_same_path_as_run():
     servo = GenericServoDriver("hinge")
     servo.close()
     assert servo.identify().ok is False  # refused on a closed part, as run("identify") is
-    assert servo.reset().ok is True and servo.status() != "offline"  # and reset reopens it, as run("reset") does
+    assert servo.reboot().ok is True and servo.status() != "offline"  # and reboot reopens it, as run("reboot") does
 
 
 # ---------------------------------------------------------------------------------------------------- check()

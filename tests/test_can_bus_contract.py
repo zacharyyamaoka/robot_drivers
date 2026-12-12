@@ -27,9 +27,9 @@ def test_the_contract_is_registered_under_can_bus_as_a_sensor() -> None:
 
 
 def test_its_utilities_are_robotdx_standard_names_with_their_side_effects() -> None:
-    assert CAN_BUS.utilities == ("check_comms", "reset", "identify")
+    assert CAN_BUS.utilities == ("check_comms", "reboot", "identify")  # WHY reboot: robot_models PEP 0016
     effects = {utility.name: utility.side_effect for utility in UTILITIES}
-    assert effects == {"check_comms": "query", "reset": "interrupts", "identify": "query"}
+    assert effects == {"check_comms": "query", "reboot": "interrupts", "identify": "query"}
     assert all(effect in SIDE_EFFECTS for effect in effects.values())
 
 
@@ -70,7 +70,7 @@ def test_errors_climb_through_warning_and_passive_to_bus_off_and_reset_recovers(
     bus = IdealCanBus("can0", tx_errors_per_read=40)
     seen = [bus.read().state for _ in range(8)]  # TEC 0, 40, 80, 120, 160, 200, 240, 280
     assert seen == ["active", "active", "active", "warning", "passive", "passive", "passive", "bus_off"]
-    assert bus.run("reset").ok
+    assert bus.reboot().ok
     status = bus.read()
     assert status.state == "active" and status.tx_error_count <= 40
 

@@ -133,8 +133,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the camera: the stream drops and comes back at the stored settings",
      "side_effect": "interrupts"
     },
@@ -275,8 +275,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the camera: the stream drops and comes back at the stored settings",
      "side_effect": "interrupts"
     },
@@ -430,8 +430,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the camera: the stream drops and comes back at the stored settings",
      "side_effect": "interrupts"
     },
@@ -593,8 +593,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the adapter's CAN controller: bus settings return to the stored ones, the error counters clear and a bus-off controller rejoins the bus; frames in flight are lost",
      "side_effect": "interrupts"
     },
@@ -787,8 +787,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -807,8 +807,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the drive: the belt stops, live settings return to the stored ones",
      "side_effect": "interrupts"
     },
@@ -935,8 +935,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -1054,8 +1054,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -1074,8 +1074,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart it: live settings return to the stored ones",
      "side_effect": "interrupts"
     }
@@ -1178,8 +1178,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -1353,8 +1353,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -1373,8 +1373,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart it: live settings return to the stored ones, the jaws stop",
      "side_effect": "interrupts"
     },
@@ -1485,8 +1485,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -1576,8 +1576,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart the reader: its settings return to the stored ones (the hardware is not restarted)",
      "side_effect": "interrupts"
     }
@@ -1823,8 +1823,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "restart it: live settings return to the stored ones, the joint stops",
      "side_effect": "interrupts"
     },
@@ -1928,8 +1928,8 @@
      "side_effect": "query"
     },
     {
-     "name": "reset",
-     "title": "Reset…",
+     "name": "reboot",
+     "title": "Reboot…",
      "summary": "switch it off and return the settings to the stored ones",
      "side_effect": "changes"
     },

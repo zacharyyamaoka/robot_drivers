@@ -55,16 +55,17 @@ class ConveyorDriver(Part, Protocol):
     @utility(title="Check communication", effect="query", summary="read the belt once and report how fast it answered")
     def check_comms(self) -> UtilityResult: ...
 
-    @utility(title="Reset…", effect="interrupts",
+    @utility(title="Reboot…", effect="interrupts",
              summary="restart the drive: the belt stops, live settings return to the stored ones")
-    def reset(self) -> UtilityResult: ...
+    def reboot(self) -> UtilityResult: ...
 
     @utility(title="Identify (jog)", effect="moves", summary="run the belt slowly forward for one second, then stop")
     def identify(self) -> UtilityResult: ...
 
 
 UTILITIES = utilities_of(ConveyorDriver)
-CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
+RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 CONVEYOR = ConveyorDriver.__contract__
 

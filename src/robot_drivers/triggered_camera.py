@@ -137,8 +137,8 @@ class TriggeredCamera:
     def check_comms(self) -> UtilityResult:
         return self.run("check_comms")
 
-    def reset(self) -> UtilityResult:
-        return self.run("reset")
+    def reboot(self) -> UtilityResult:
+        return self.run("reboot")
 
     def identify(self) -> UtilityResult:
         return self.run("identify")
