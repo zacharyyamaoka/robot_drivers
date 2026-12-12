@@ -75,17 +75,17 @@ refused: 'hinge' takes a command naming ('hinge',), got ('elbow',)
 
 ## Change a setting
 
-Settings are robot_msgs' `ServoConfig` (imported here by its robot_drivers name, `ServoSettings`). `configure()` takes
+Settings are robot_msgs' `ServoConfig` (imported here by its robot_drivers name, `ServoConfig`). `configure()` takes
 only the fields you name, applies them and returns the settings as the device reads them back. A value over a limit
 is refused, never clamped:
 
 ```python
-from robot_drivers import ServoSettings
+from robot_drivers import ServoConfig
 
 print(servo.settings())
-print(servo.configure(ServoSettings(max_velocity=1.0)))
+print(servo.configure(ServoConfig(max_velocity=1.0)))
 try:
-    servo.configure(ServoSettings(max_effort=50.0))
+    servo.configure(ServoConfig(max_effort=50.0))
 except ValueError as error:
     print("refused:", error)
 ```

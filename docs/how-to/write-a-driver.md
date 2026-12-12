@@ -48,14 +48,14 @@ class AcmeRelaySdk:
 
 from robot_msgs.control import SwitchCommand, SwitchState
 
-from robot_drivers import ActuatorBase, SwitchDriver, SwitchSettings
+from robot_drivers import ActuatorBase, SwitchDriver, SwitchConfig
 from robot_drivers.switch import UTILITIES
 
 
 class AcmeRelayLight(ActuatorBase):
     """One channel of an Acme relay board, switching a light."""
 
-    settings_type = SwitchSettings
+    settings_type = SwitchConfig
     command_type = SwitchCommand
     UTILITIES = UTILITIES  # the switch's standard utilities: check_comms, reboot, identify
     kind = "light"
@@ -63,7 +63,7 @@ class AcmeRelayLight(ActuatorBase):
     def __init__(self, name, sdk, channel, *, simulated):
         super().__init__(name)
         self.sdk, self.channel, self.simulated = sdk, channel, simulated
-        self.stored = SwitchSettings(watchdog_timeout=0.0)
+        self.stored = SwitchConfig(watchdog_timeout=0.0)
 
     def _read(self):
         return SwitchState(name=(self.name,), on=bool(self.sdk.get_channel(self.channel)))
@@ -72,7 +72,7 @@ class AcmeRelayLight(ActuatorBase):
         self.sdk.set_channel(self.channel, int(command.on))
 
     def _settings(self):
-        return SwitchSettings(watchdog_timeout=self.sdk.timeout_ms / 1000)  # ms -> s: SI at the boundary
+        return SwitchConfig(watchdog_timeout=self.sdk.timeout_ms / 1000)  # ms -> s: SI at the boundary
 
     def _apply(self, changes):
         try:
@@ -124,8 +124,8 @@ def twin():
     return AcmeRelayLight("lamps", AcmeRelaySdk("sim"), channel=1, simulated=True)
 
 
-report = check(SwitchDriver, twin, change=SwitchSettings(watchdog_timeout=10.0),
-               refused=SwitchSettings(watchdog_timeout=0.5))
+report = check(SwitchDriver, twin, change=SwitchConfig(watchdog_timeout=10.0),
+               refused=SwitchConfig(watchdog_timeout=0.5))
 print(report)
 for outcome in report.outcomes:
     if outcome.result != "pass":
@@ -169,8 +169,8 @@ def starting_twin():
 
 lamp = starting_twin()
 print(dict(lamp.startup().values), [u.name for u in lamp.utilities()])
-print(check(SwitchDriver, starting_twin, change=SwitchSettings(watchdog_timeout=10.0),
-            refused=SwitchSettings(watchdog_timeout=0.5)))
+print(check(SwitchDriver, starting_twin, change=SwitchConfig(watchdog_timeout=10.0),
+            refused=SwitchConfig(watchdog_timeout=0.5)))
 ```
 
 ```text

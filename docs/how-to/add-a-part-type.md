@@ -9,7 +9,7 @@ A new type is three things, as every type is: the protocol, a stock generic driv
 ## 1. Declare the protocol
 
 One `typing.Protocol`, decorated with `@driver_type(part_type)` above `@runtime_checkable`. Type every call with
-robot_msgs messages (or a frozen settings dataclass, as `EncoderSettings` is), and mark each standard utility with
+robot_msgs messages (or a frozen settings dataclass, as `EncoderConfig` is), and mark each standard utility with
 `@utility`:
 
 ```python

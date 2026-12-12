@@ -22,14 +22,14 @@ What a driver on `ActuatorBase` writes:
 import numpy as np
 from robot_msgs.control import ServoCommand, ServoState
 
-from robot_drivers import ActuatorBase, ServoDriver, ServoSettings, check
+from robot_drivers import ActuatorBase, ServoDriver, ServoConfig, check
 from robot_drivers.servo import UTILITIES
 
 
 class ToyServo(ActuatorBase):
     """A servo that jumps straight to where it is told: no physics, no device."""
 
-    settings_type = ServoSettings
+    settings_type = ServoConfig
     command_type = ServoCommand
     UTILITIES = UTILITIES  # the servo's standard utilities: check_comms, reboot, identify
 
@@ -47,7 +47,7 @@ class ToyServo(ActuatorBase):
             self.position = float(command.position[0])
 
     def _settings(self):
-        return ServoSettings(max_effort=self.max_effort)
+        return ServoConfig(max_effort=self.max_effort)
 
     def _apply(self, changes):
         self.max_effort = float(changes["max_effort"])
