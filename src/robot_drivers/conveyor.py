@@ -69,6 +69,9 @@ RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
 CONVEYOR = ConveyorDriver.__contract__
 
-__getattr__ = renamed(__name__, {"Conveyor": "ConveyorDriver"}, globals())
+# WHY ConveyorSettings still forwards (2026-12-11): driver_moteus still imports it (its origin main pins an older
+# robot_drivers, and robot_components' tests load its checkout's src by path beside this one). Drop once it is swept.
+__getattr__ = renamed(__name__, {"Conveyor": "ConveyorDriver",
+                                 "ConveyorSettings": ("ConveyorConfig", "robot_msgs 0.37: Settings -> Config")}, globals())
 
 __all__ = ["CONVEYOR", "ConveyorDriver", "ConveyorConfig", "UTILITIES"]
