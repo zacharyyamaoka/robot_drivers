@@ -21,7 +21,9 @@ exclude_docs: |
 
 nav:
   - Home: index.md
-  - Tutorial: tutorial/index.md
+  - Tutorial:
+      - tutorial/index.md
+      - Check a driver: tutorial/check-a-driver.md
   - Gallery: gallery/
   - How-to:
       - how-to/index.md
@@ -36,6 +38,7 @@ nav:
       - Component: reference/component.md
   - Explanation:
       - explanation/index.md
+      - Scope: explanation/scope.md
       - System: explanation/system.md
       - Domain model: explanation/domain-model.md
       - Contract: explanation/contract.md
@@ -46,6 +49,7 @@ hooks:
   - tools/mkdocs_hooks/domain_model.py
   - tools/mkdocs_hooks/gallery_cards.py
   - tools/mkdocs_hooks/registry.py
+  - tools/mkdocs_hooks/hero.py
 extra_css:
   - stylesheets/extra.css
 extra_javascript:

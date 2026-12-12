@@ -32,5 +32,6 @@ for = "every message a driver reads, is commanded with and is configured with"
 
 [[built_on]]
 name = "robot-components"
+url = "https://github.com/zacharyyamaoka/robot_components"
 kind = "ours"
 for = "the Protocol each driver satisfies (D3, driver_protocols.py loaded by path, no like_keras); the deprecated component shim (optional extra `component`)"
