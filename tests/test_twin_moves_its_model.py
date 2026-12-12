@@ -108,3 +108,27 @@ def test_a_servo_twin_whose_outside_does_not_read_its_model_fails():
 
     with pytest.raises(AssertionError, match=r"read\(\) and the model inside the twin disagree by .* deg"):
         check_twin_model(Case("exaggerating", SERVO, make=lambda: Exaggerating("hinge", model=rigid_hinge())))
+
+
+def test_a_camera_with_auto_exposure_is_set_to_manual_in_the_same_configure():
+    """A real camera's twin (driver_obsbot's) refuses a fixed exposure while auto exposure is on: the rule turns it off
+    in the same configure, as a person would, instead of reporting the refusal as a failure."""
+    from dataclasses import replace
+
+    from robot_drivers import CAMERA_RGBD
+    from robot_drivers.conformance import check_twin_model
+    from robot_drivers.generic import GenericCamera
+
+    class AutoExposing(GenericCamera):
+        auto = True
+
+        def _settings(self):
+            return replace(super()._settings(), auto_exposure=self.auto)
+
+        def _apply(self, changes):
+            self.auto = changes.pop("auto_exposure", self.auto)
+            if "exposure_time" in changes and self.auto:
+                raise ValueError("exposure_time is inactive while auto exposure is on")
+            super()._apply(changes)
+
+    check_twin_model(Case("auto", CAMERA_RGBD, make=lambda: AutoExposing("front", model=ideal_lens())))

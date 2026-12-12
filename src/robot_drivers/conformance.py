@@ -811,12 +811,18 @@ def _servo_twin_model(part: Any, model: Any) -> None:
 
 def _camera_twin_model(part: Any, model: Any) -> None:
     """Set the exposure through the outside; the model inside must render at it, and the outside returns its frame."""
-    if part.settings().exposure_time is None:
+    current = part.settings()
+    if current.exposure_time is None:
         raise NotApplicable(f"{part.name!r} takes no exposure_time")
+    # WHY manual exposure in the same configure: a camera with auto exposure refuses a fixed time while it is on.
+    manual = {} if getattr(current, "auto_exposure", None) is None else {"auto_exposure": False}
     read_model = _inner_reader(part, model, joint=False)
     inside, outside = [], []
     for exposure_s in CAMERA_EXPOSURES_S:
-        part.configure(replace(_blank(type(part.settings())), exposure_time=exposure_s))
+        try:
+            part.configure(replace(_blank(type(current)), exposure_time=exposure_s, **manual))
+        except ValueError as why:
+            raise NotApplicable(f"{part.name!r} refused a {exposure_s} s exposure: {why}") from None
         frame = part.read()
         outside.append((frame.color if isinstance(frame, RgbdFrame) else frame).data)  # an Image's or a cube's pixels
         inside.append(read_model())
