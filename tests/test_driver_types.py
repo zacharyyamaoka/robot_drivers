@@ -158,7 +158,7 @@ def test_a_utility_method_takes_the_same_path_as_run():
 
 def test_check_passes_the_stock_driver_with_one_line():
     report = check(ServoDriver, lambda: GenericServoDriver("hinge"))
-    assert str(report) == "ServoDriver: 15 pass, 0 fail" and report.ok and report.failed == []
+    assert str(report) == "ServoDriver: 16 pass, 0 fail" and report.ok and report.failed == []
     assert {name for name, _ in report.na} == {"camera_info", "encoder_zero"}
 
 
@@ -168,8 +168,9 @@ def test_check_fails_a_driver_that_ignores_its_commands():
             pass
 
     report = check(ServoDriver, lambda: LazyServo("hinge"))
-    assert not report and str(report) == "ServoDriver: 14 pass, 1 fail"
-    assert [name for name, _ in report.failed] == ["command"]
+    # WHY two since 2026-12-12: the model inside a lazy twin does not move either (twin_model).
+    assert not report and str(report) == "ServoDriver: 14 pass, 2 fail"
+    assert [name for name, _ in report.failed] == ["command", "twin_model"]
 
 
 def test_check_refuses_a_class_that_is_not_a_driver_type():
@@ -224,5 +225,5 @@ def test_old_names_still_work_as_before():
     camera = IdealCamera("front", "rgbd")
     assert camera.kind == "rgbd" and isinstance(camera, robot_drivers.RgbdCameraDriver)
     results = [outcome.result for outcome in run_case(Case("ideal servo", SERVO, make=lambda: IdealServo("hinge")))]
-    assert (results.count("pass"), results.count("fail")) == (15, 0)
+    assert (results.count("pass"), results.count("fail")) == (16, 0)
     assert CpuPart is robot_drivers.CpuDriver

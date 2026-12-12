@@ -21,16 +21,18 @@ for name, why in report.failed:
 ```
 
 ```text
-ServoDriver: 14 pass, 1 fail
+ServoDriver: 14 pass, 2 fail
  - command
+ - twin_model
 ```
 <!-- --8<-- [end:failing-driver] -->
 
 ```mermaid
 flowchart LR
   lazy[LazyServo: ignores every command] --> check[check ServoDriver]
-  check --> report([ServoDriver: 14 pass, 1 fail])
+  check --> report([ServoDriver: 14 pass, 2 fail])
   report --> why([command: after 300 ticks the servo is 5.730 deg from a 5.73 deg step])
+  report --> inside([twin_model: the model inside the twin moved 0.000 deg])
 ```
 
 ## Read why it failed
@@ -44,10 +46,12 @@ for name, why in report.failed:
 
 ```text
 command: after 300 ticks the servo is 5.730 deg from a 5.73 deg step
+twin_model: commanded a 5.73 deg step through the outside: the model inside the twin moved 0.000 deg (read() moved 0.000 deg): the twin does not move its own model
 ```
 
 The servo command rule steps the target 0.1 rad (5.7°) and allows 25 % of it as error after 300 ticks (3 s at 10 ms).
-`LazyServo` never moved, so it is the whole step away. The rule's code is on the
+`LazyServo` never moved, so it is the whole step away. `twin_model` looks inside: the same step, and the robot_models
+model in the twin (`model`) must be what moved, with `read()` reading it ([twins](../explanation/twins.md)). The rule's code is on the
 [servo reference page](../reference/types/servo.md#conformance), under *Command rule*.
 
 ## The verdict is a value

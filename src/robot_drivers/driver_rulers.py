@@ -24,6 +24,9 @@ pytest then collects, for that driver:
   message round trip, when the spec declares ``messages``), ``test_d3_protocol`` (the twin satisfies its part type's
   Protocol, ``robot_drivers.ladder.check_protocol``: the last driver rung), and D0, which runs the driver's
   examples/00_vendor_only.py on its plugged devices only when ROBOT_DRIVERS_HARDWARE=1 (``robot_drivers.vendor_only``).
+  ``test_the_twin_moves_its_model`` (D2-twin, 2026-12-12): commanded through the outside, the model INSIDE the running
+  twin is what moves and ``read()`` reads it; its mutant ``test_a_twin_whose_model_is_a_decoy_fails_the_model_ruler``
+  (``DriverSpec.model_mutant``: a standard model shown, a private one used) must fail it.
   The component rungs (the twin inside its like_keras component, RobotDx filling every tab) are robot_components'
   C0-C2 (``robot_components.ladder.ComponentRulers``) since 2026-12-11: the driver ladder ends at the Protocol.
 
@@ -38,7 +41,7 @@ from typing import ClassVar
 
 import pytest
 
-from robot_drivers.conformance import NotApplicable, checks, run_case
+from robot_drivers.conformance import Case, NotApplicable, NotATwin, check_twin_model, checks, run_case
 from robot_drivers.driver_spec import INNER_SEAMS, DriverSpec
 from robot_drivers.ladder import LEVEL, check_protocol, lossy, missing_messages, model_is_standard, round_trip_mismatches
 
@@ -136,6 +139,38 @@ class DriverRulers:
             f"{self.spec.name}: the twin's inner seam is {self.spec.inner_contract.key}, not the standard {standard.key}")
         why = model_is_standard(self.spec.inner())
         assert why is None, f"{self.spec.name}: {why}"
+
+    # WHY (2026-12-12, Zach): a twin must move its own model — declaring a standard one is not using it. "go move the
+    # driver to x position, and then we can check that it's able to move the thing to that position."
+    def test_the_twin_moves_its_model(self):
+        """Command the twin through its outside (a 5.7 deg servo step, a doubled camera exposure); the robot_models
+        model INSIDE the running twin (`twin.model`, read through the inner contract) must be what moved, and `read()`
+        must read it. `test_the_twin_runs_on_the_standard_model` judges the declared model; this one the used one."""
+        try:
+            check_twin_model(self.spec.case())
+        except NotATwin as why:
+            if self.spec.inner is None:
+                pytest.skip(f"{self.spec.name}: no inner seam declared (DriverSpec.inner): {why}")
+            pytest.fail(f"{self.spec.name} declares its inner model but its twin does not show it: {why}")
+        except NotApplicable as why:
+            pytest.skip(f"n/a: {why}")
+
+    def test_a_twin_whose_model_is_a_decoy_fails_the_model_ruler(self):
+        """The mutant (`DriverSpec.model_mutant`): a standard model as `model`, the outside answered by the twin's own
+        private one. `test_the_twin_moves_its_model` must say no to it."""
+        if self.spec.inner is None:
+            pytest.skip(f"{self.spec.name}: no inner seam declared (DriverSpec.inner)")
+        case = self.spec.case()
+        decoy = Case(f"{case.name} with a decoy model", case.contract, make=self.spec.model_mutant,
+                     change=case.change, refused=case.refused)
+        try:
+            check_twin_model(decoy)
+        except NotApplicable as why:
+            pytest.skip(f"n/a: {why}")
+        except AssertionError:
+            return
+        pytest.fail("a twin whose `model` is a decoy (the outside answered by a private model) passed "
+                    "test_the_twin_moves_its_model: the ruler cannot tell a used model from a declared one")
 
     def test_d1_messages_round_trip(self):
         codec = self._codec()

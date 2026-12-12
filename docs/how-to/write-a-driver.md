@@ -135,6 +135,7 @@ for outcome in report.outcomes:
 ```text
 SwitchDriver: 15 pass, 0 fail
 camera_info    n/a: only a camera has camera_info()
+twin_model     n/a: no Twin protocol for a switch yet (robot_drivers.twin.TWINS)
 encoder_zero   n/a: only an encoder has a zero offset
 ```
 

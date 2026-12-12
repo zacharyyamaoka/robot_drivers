@@ -105,7 +105,7 @@ def test_a_driver_without_any_optional_utility_still_conforms():
 
 
 def test_the_quick_start_count_is_unchanged():
-    assert str(check(ServoDriver, lambda: GenericServoDriver("hinge"))) == "ServoDriver: 15 pass, 0 fail"
+    assert str(check(ServoDriver, lambda: GenericServoDriver("hinge"))) == "ServoDriver: 16 pass, 0 fail"
 
 
 def test_the_catalog_lists_each_types_optional_utilities():

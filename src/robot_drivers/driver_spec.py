@@ -156,6 +156,14 @@ class DriverSpec:
             return part
         return IgnoringCommands(part)
 
+    def model_mutant(self) -> Any:
+        """A fresh twin whose `model` is a decoy: a fresh standard inner model (``inner()``) that nothing pushes on, while
+        the outside answers from the twin's own, private model. Declared standard, never used: the mutant
+        ``DriverRulers.test_the_twin_moves_its_model`` must catch."""
+        if self.inner is None:
+            raise LookupError(f"{self.name}: no inner seam declared")
+        return UnusedModel(self.twin(), self.inner())
+
 
 def ignore_step(attribute_path: str) -> Callable[[Any], None]:
     """A ``mutate_twin`` that replaces the method at ``attribute_path`` on the part (``"twin.step"``: the part's
@@ -188,4 +196,36 @@ class IgnoringCommands:
         return self._part.settings()
 
 
-__all__ = ["INNER_SEAMS", "TWIN", "DriverSpec", "IgnoringCommands", "ignore_step"]
+class UnusedModel:
+    """A twin that shows `model` (a standard robot_models model) but answers its outside from another, private one: the
+    part passes through untouched, only `model` is swapped for `decoy`. Every outside check passes and the declared
+    model is standard, so only a ruler that reads the model INSIDE the twin can tell (Zach, 2026-12-12).
+
+    WHY a subclass of the part's own class, built per part: a runtime Protocol's isinstance looks attributes up
+    statically (Python 3.12), so a plain forwarding wrapper would already fail `surface` and prove nothing hard."""
+
+    _OWN = frozenset({"_part", "_decoy", "__class__", "__dict__"})
+
+    def __new__(cls, part: Any, decoy: Any) -> Any:
+        kind = type(f"UnusedModel[{type(part).__name__}]", (cls, type(part)), {})
+        self = object.__new__(kind)
+        object.__getattribute__(self, "__dict__").update(vars(part))  # for the static Protocol lookup only
+        object.__setattr__(self, "_part", part)
+        object.__setattr__(self, "_decoy", decoy)
+        return self
+
+    def __init__(self, part: Any, decoy: Any) -> None:
+        del part, decoy  # built in __new__; the part's own __init__ must not run again
+
+    def __getattribute__(self, name: str) -> Any:
+        if name == "model":
+            return object.__getattribute__(self, "_decoy")
+        if name in UnusedModel._OWN:
+            return object.__getattribute__(self, name)
+        return getattr(object.__getattribute__(self, "_part"), name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(object.__getattribute__(self, "_part"), name, value)
+
+
+__all__ = ["INNER_SEAMS", "TWIN", "DriverSpec", "IgnoringCommands", "UnusedModel", "ignore_step"]

@@ -34,7 +34,7 @@ from robot_models.interfaces.signatures import SteppedSwitch, switch_model
 
 CASE = Case("ideal switch (light)", SWITCH_LIGHT, lambda: IdealSwitch("lamps"),
             change=SwitchConfig(watchdog_timeout=10.0), refused=SwitchConfig(watchdog_timeout=0.5))
-NOT_APPLICABLE = {"camera_info", "encoder_zero"}
+NOT_APPLICABLE = {"camera_info", "encoder_zero", "twin_model"}  # twin_model: a switch has no Twin protocol yet
 
 
 @pytest.mark.parametrize("check", checks(SWITCH_LIGHT), ids=lambda c: c.name)

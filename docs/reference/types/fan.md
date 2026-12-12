@@ -74,7 +74,7 @@ Declared for the type, never demanded: a driver that offers one is judged on it 
 
 ## Conformance
 
-Every `FanDriver` is judged by the same 17 checks (`robot_drivers.check(FanDriver, make)`, the suite `DriverTests` and the D2 rung run). A check with nothing to act on for a type or a driver reports **n/a**, never a pass. The last column is what the stock `GenericFanDriver` got when these pages were generated.
+Every `FanDriver` is judged by the same 18 checks (`robot_drivers.check(FanDriver, make)`, the suite `DriverTests` and the D2 rung run). A check with nothing to act on for a type or a driver reports **n/a**, never a pass. The last column is what the stock `GenericFanDriver` got when these pages were generated.
 
 | check | asserts | `GenericFanDriver` | source |
 |---|---|---|---|
@@ -86,6 +86,7 @@ Every `FanDriver` is judged by the same 17 checks (`robot_drivers.check(FanDrive
 | `read` | two reads return the contract's read type, pass the type's read rule (below), stamps finite and never going backwards | ✅ pass | [L450](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L450) |
 | `camera_info` | cameras only: `camera_info()` is a `CameraInfo` whose size matches the frame | — n/a: only a camera has camera_info() | [L610](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L610) |
 | `command` | actuators only: the type's command rule (below), and a command naming another part refused with ValueError | — n/a: a sensor takes no command | [L627](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L627) |
+| `twin_model` | twins only (a servo, a camera): commanded through the outside (a 5.7° step, a doubled exposure), the robot_models model INSIDE the twin (`model`, read through the inner contract) is what moved or rendered, and `read()` reads it; a part with no `model` is n/a | — n/a: no Twin protocol for a fan yet (robot_drivers.twin.TWINS) | [L862](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L862) |
 | `settings` | `settings()` is the contract's settings type with at least one supported field | ✅ pass | [L321](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L321) |
 | `configure` | a change reads back as set, `settings()` agrees, and nothing it was not asked to change moved | ✅ pass | [L329](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L329) |
 | `configure_refuses` | an empty change is a ValueError, a non-settings value a TypeError, an unsupported or out-of-range one a ValueError; nothing changes | — n/a: every setting is supported and the case names no refused value | [L344](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L344) |
@@ -94,7 +95,7 @@ Every `FanDriver` is judged by the same 17 checks (`robot_drivers.check(FanDrive
 | `dry_run` | every utility that is not a query dry-runs ok and changes nothing: settings, status, position | ✅ pass | [L389](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L389) |
 | `reset` | runs `reboot`: the part comes back at its initial settings, online and reading | ✅ pass | [L413](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L413) |
 | `identify` | `identify` answers ok; a servo ends within 1 deg of where it started | — n/a: fan has no harmless way to show itself: no identify (RobotDx's rule) | [L433](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L433) |
-| `encoder_zero` | encoders only: moving `zero_offset` by +5.7° (0.1 rad) moves the reading by -5.7° (-0.1 rad) | — n/a: only an encoder has a zero offset | [L743](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L743) |
+| `encoder_zero` | encoders only: moving `zero_offset` by +5.7° (0.1 rad) moves the reading by -5.7° (-0.1 rad) | — n/a: only an encoder has a zero offset | [L874](https://github.com/zacharyyamaoka/robot_drivers/blob/main/src/robot_drivers/conformance.py#L874) |
 
 The rules only a `fan` gets, from `src/robot_drivers/conformance.py`:
 

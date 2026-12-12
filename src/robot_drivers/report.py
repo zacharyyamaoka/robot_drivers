@@ -2,7 +2,7 @@
 
     from robot_drivers import GenericServoDriver, ServoDriver, check
     report = check(ServoDriver, lambda: GenericServoDriver("hinge"))
-    print(report)            # ServoDriver: 15 pass, 0 fail
+    print(report)            # ServoDriver: 16 pass, 0 fail
     report.failed            # [(check name, why), ...]; [] when every check that applies passed
 
 The protocol says which suite: its `__contract__` (`@driver_type`). `make` returns a fresh open driver each call (a check

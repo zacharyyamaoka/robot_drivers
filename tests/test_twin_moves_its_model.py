@@ -93,3 +93,18 @@ def test_camera_decoy_uses_a_fresh_standard_lens():
     decoy = CAMERA_SPEC.model_mutant()
     assert type(decoy.model) is type(ideal_lens())
     assert decoy.model is not decoy._part.model
+
+
+def test_a_servo_twin_whose_outside_does_not_read_its_model_fails():
+    """The second half: the model moved, but `read()` reports something else (here, twice the model's motion)."""
+    from dataclasses import replace
+
+    from robot_drivers.conformance import check_twin_model
+
+    class Exaggerating(GenericFOCDriver):
+        def _read(self):
+            state = super()._read()
+            return replace(state, position=state.position * 2.0)
+
+    with pytest.raises(AssertionError, match=r"read\(\) and the model inside the twin disagree by .* deg"):
+        check_twin_model(Case("exaggerating", SERVO, make=lambda: Exaggerating("hinge", model=rigid_hinge())))

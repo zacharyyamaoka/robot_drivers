@@ -43,6 +43,46 @@ sim-to-real check, by changing only what is in the slot.
     --8<-- "src/robot_drivers/ladder.py:222:231"
     ```
 
+**Declaring a standard model is not using it.** A twin could name the standard model and still answer from a private
+second one; both rulers above would pass it. So `test_the_twin_moves_its_model` (and the suite's `twin_model` check)
+moves the driver and then looks inside: command a 5.7° step through the outside, and the robot_models model in the
+running twin (`twin.model`, read through the inner contract, not the twin's own bookkeeping) must have moved that step,
+with `read()` agreeing with it. A camera's analogue doubles the exposure through the outside: the model inside must
+render brighter, and `read()` must return the frame it rendered. Its mutant, `DriverSpec.model_mutant`, shows a fresh
+standard model as `model` and answers the outside from the twin's own, so every other check passes; this one must not:
+
+```python
+from robot_drivers import ServoDriver, check
+from robot_drivers.generic_spec import SERVO_SPEC
+
+print(check(ServoDriver, SERVO_SPEC.twin, refused=SERVO_SPEC.refused))
+decoy = check(ServoDriver, SERVO_SPEC.model_mutant, refused=SERVO_SPEC.refused)
+print(decoy)
+for name, why in decoy.failed:
+    print(f"{name}: {why}")
+```
+
+```text
+ServoDriver: 16 pass, 0 fail
+ServoDriver: 15 pass, 1 fail
+twin_model: commanded a 5.73 deg step through the outside: the model inside the twin moved 0.000 deg (read() moved 5.730 deg): the twin does not move its own model
+```
+
+=== "Rule"
+
+    Servo: after `TICKS` ticks toward a `SERVO_STEP_RAD` step, the model inside moved within 25 % of the step, and
+    `read()` moved the same amount to 1 % of the step (0.057°). Camera: twice the exposure set through `configure`,
+    the model inside renders brighter, and `read()`'s colour matches the model's frame (correlation ≥ 0.99, so any
+    ISP may sit between). A part type with no Twin protocol is n/a; a part with no `model` is not a twin (n/a in the
+    suite, a FAIL in `DriverRulers` when the driver declares `inner`). The ruler is `test_the_twin_moves_its_model`;
+    the mutant test is `test_a_twin_whose_model_is_a_decoy_fails_the_model_ruler`.
+
+=== "Source"
+
+    ```python title="src/robot_drivers/conformance.py"
+    --8<-- "src/robot_drivers/conformance.py:twin-model"
+    ```
+
 ## The stock driver is the reference twin
 
 `GenericServoDriver` is the generic FOC firmware over the M0 joint: no vendor, no device. It is what a vendor twin is

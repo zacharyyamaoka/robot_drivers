@@ -6,7 +6,7 @@
     isinstance(servo, ServoDriver)                           # True: the protocol is the whole contract
     servo.read()                                             # ServoState
     servo.identify()                                         # UtilityResult: Identify (wiggle), = servo.run("identify")
-    print(check(ServoDriver, lambda: GenericServoDriver("hinge")))   # ServoDriver: 15 pass, 0 fail
+    print(check(ServoDriver, lambda: GenericServoDriver("hinge")))   # ServoDriver: 16 pass, 0 fail
 
 | protocol | read() | command() | settings | utilities |
 |---|---|---|---|---|

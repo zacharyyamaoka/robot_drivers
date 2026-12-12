@@ -162,7 +162,7 @@ for outcome in report.outcomes:
 ```
 
 ```text
-ServoDriver: 15 pass, 0 fail
+ServoDriver: 16 pass, 0 fail
 surface            pass
 no_threads         pass
 utilities          pass
@@ -171,6 +171,7 @@ diagnostics        pass
 read               pass
 camera_info        n/a
 command            pass
+twin_model         pass
 settings           pass
 configure          pass
 configure_refuses  pass
@@ -182,7 +183,8 @@ identify           pass
 encoder_zero       n/a
 ```
 
-`n/a` is never a pass: `camera_info` is for cameras, `encoder_zero` for encoders. What each check asserts is on the
+`n/a` is never a pass: `camera_info` is for cameras, `encoder_zero` for encoders. `twin_model` looks inside the twin:
+the 5.7° step moved the robot_models joint in `model`, and `read()` reads that joint. What each check asserts is on the
 [servo reference page](../reference/types/servo.md#conformance).
 
 **Next:** [2 · Check a driver](check-a-driver.md), a driver that ignores its commands goes red.

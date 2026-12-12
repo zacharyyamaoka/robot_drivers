@@ -12,7 +12,7 @@
 | D0 | vendor only: the maker's SDK alone, no wrapping | the device | the gate runs the driver's examples/00_vendor_only.py on each claimed device plugged in (opt-in: `--hardware` / `ROBOT_DRIVERS_HARDWARE=1`; `robot_drivers.vendor_only`) |
 | D1 | our driver: robot_msgs <-> vendor types and back, the type's standard message set | the round trip | `test_d1_*` over `DriverSpec.messages` |
 | D2 | firmware twin: a recorded real session replays with every accept / reject / clamp identical (physics not compared) | the device's recorded replies | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, ... |
-| D2-twin | the twin runs on the STANDARD robot_models model of its part type, through the inner contract | robot_models' inner contract + conformance | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` |
+| D2-twin | the twin runs on the STANDARD robot_models model of its part type, through the inner contract, and USES it: commanded through the outside, the model inside the running twin is what moves and `read()` reads it | robot_models' inner contract + conformance | `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance`, `test_the_twin_moves_its_model` (+ its decoy mutant) |
 | D3 | protocol: the driver satisfies its part type's Protocol (robot_components.driver_protocols), every call answering with the contract's types | the Protocol + the contract | `test_d3_protocol` (`check_protocol`) |
 
 The ladder ENDS at the Protocol (Zach, 2026-12-11): "the driver run kind of ends once you wrap it with the driver
@@ -65,10 +65,10 @@ LEVELS: tuple[Level, ...] = (
           "the round trip", "test_d1_messages_round_trip, test_d1_covers_the_standard_messages, "
           "test_d1_a_lossy_codec_fails", off_device=True),
     Level("D2", "firmware twin", "a recorded real session replays identically: every accept / reject / clamp "
-          "(physics not compared); the twin runs on the standard robot_models model of its type",
+          "(physics not compared); the twin runs on the standard robot_models model of its type, and moves it",
           "the device's recorded replies; robot_models' inner contract",
           "test_twin_conformance, test_recorded_sessions_replay_identically, test_the_twin_runs_on_the_standard_model, "
-          "test_inner_model_conformance", off_device=True),
+          "test_inner_model_conformance, test_the_twin_moves_its_model", off_device=True),
     # WHY the last rung (Zach, 2026-12-11: "all the drivers need to do now is ... make sure they work alone, make sure
     # they can twin each other, and ... work through the protocol"): the component rungs are robot_components' C0-C2.
     Level("D3", "protocol", "the driver satisfies its part type's Protocol (robot_components.driver_protocols): every "

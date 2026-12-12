@@ -115,14 +115,19 @@ NOT_APPLICABLE = {
     "command": {"camera", "encoder", "can_bus", *_READ_ONLY},
     "identify": {"encoder", *_READ_ONLY},
     "encoder_zero": {"servo", "camera", "gripper", "conveyor", "can_bus", "switch", *_READ_ONLY},
+    # WHY (2026-12-12): only a servo and a camera have a Twin protocol (robot_drivers.twin.TWINS) ...
+    "twin_model": {"gripper", "conveyor", "encoder", "can_bus", "switch", *_READ_ONLY},
 }
+# ... and of those cases, one has no model inside: the HardwareInterface servo answers from robot_msgs' loopback.
+NOT_A_TWIN = {"HardwareInterface servo (robot_msgs loopback)"}
 
 
 @pytest.mark.parametrize("check", checks(SERVO), ids=lambda c: c.name)
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.name)
 def test_every_in_repo_implementation_conforms(case: Case, check) -> None:
     outcome = next(o for o in run_case(dataclasses.replace(case)) if o.check == check.name)
-    expected = "n/a" if case.contract.part_type in NOT_APPLICABLE.get(check.name, set()) else "pass"
+    not_a_twin = check.name == "twin_model" and case.name in NOT_A_TWIN
+    expected = "n/a" if not_a_twin or case.contract.part_type in NOT_APPLICABLE.get(check.name, set()) else "pass"
     assert outcome.result == expected, f"{check.name}: {outcome.result}: {outcome.detail}"
 
 

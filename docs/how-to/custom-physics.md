@@ -91,7 +91,7 @@ print(check(ServoDriver, lambda: GenericServoDriver("hinge", model=Pendulum())))
 
 ```text
 0.4943 rad, effort 0.1423 N.m
-ServoDriver: 15 pass, 0 fail
+ServoDriver: 16 pass, 0 fail
 ```
 
 The PD loop holds the pendulum 0.33° short of the target, the steady error gravity leaves a proportional loop: real
@@ -105,7 +105,7 @@ print(report.failed[0][0])
 ```
 
 ```text
-ServoDriver: 14 pass, 1 fail
+ServoDriver: 14 pass, 2 fail
 command
 ```
 

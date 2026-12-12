@@ -25,7 +25,7 @@ def test_quickstart_runs(capsys):
 
 
 def test_every_runnable_block_prints_exactly_the_output_shown_under_it(capsys):
-    # WHY exact (docs/peps/0008): the quick start's printed lines are the promise ("ServoDriver: 15 pass, 0 fail"); a
+    # WHY exact (docs/peps/0008): the quick start's printed lines are the promise ("ServoDriver: 16 pass, 0 fail"); a
     # block importing a driver package (driver_moteus) is the shape, not run, and has no output block under it.
     shown_blocks = _quickstart() + _section(CHECK_A_DRIVER, "failing-driver")
     pairs = re.findall(r"```python\n(.*?)```\s*```text\n(.*?)```", shown_blocks, re.S)

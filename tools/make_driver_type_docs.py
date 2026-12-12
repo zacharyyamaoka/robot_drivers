@@ -73,6 +73,9 @@ CHECK_SUMMARY = {
     "camera_info": "cameras only: `camera_info()` is a `CameraInfo` whose size matches the frame",
     "command": "actuators only: the type's command rule (below), and a command naming another part refused with "
                "ValueError",
+    "twin_model": "twins only (a servo, a camera): commanded through the outside (a 5.7° step, a doubled exposure), the "
+                  "robot_models model INSIDE the twin (`model`, read through the inner contract) is what moved or "
+                  "rendered, and `read()` reads it; a part with no `model` is n/a",
     "settings": "`settings()` is the contract's settings type with at least one supported field",
     "configure": "a change reads back as set, `settings()` agrees, and nothing it was not asked to change moved",
     "configure_refuses": "an empty change is a ValueError, a non-settings value a TypeError, an unsupported or "
@@ -93,9 +96,11 @@ EXTRA_API = {"servo": ("robot_drivers.twin.ServoTwin", "robot_drivers.foc.FocDri
 TWIN_NOTE = {
     "servo": "`ServoTwin(ServoDriver)` adds `model: JointModel`: a servo driver whose inside is a robot_models joint. "
              "`GenericServoDriver` is one (the servo ladder's M0 joint by default, `model=` for your own physics), as "
-             "is every `FocDriver`; `check(ServoTwin, make)` runs this suite and also demands the model.",
+             "is every `FocDriver`; `check(ServoTwin, make)` runs this suite and also demands the model, and `twin_model` "
+             "checks the model is the one that moves.",
     "camera": "`CameraTwin(CameraDriver)` adds `model: CameraModelPart`: a camera driver that renders through a "
-              "robot_models camera model. Every stock camera driver is one.",
+              "robot_models camera model. Every stock camera driver is one; `twin_model` checks the exposure set "
+              "through the outside reaches the model and `read()` returns the frame it rendered.",
 }
 
 

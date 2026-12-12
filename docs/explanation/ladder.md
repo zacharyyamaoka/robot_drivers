@@ -7,7 +7,7 @@ to the protocol, and each rung has an oracle (what decides it) and a ruler (the 
 ```mermaid
 flowchart LR
   d0["<b>D0 · vendor only</b><br/>the maker's SDK alone<br/><i>oracle: the device</i>"] --> d1["<b>D1 · our driver</b><br/>robot_msgs ⇄ vendor types<br/><i>oracle: the round trip</i>"]
-  d1 --> d2["<b>D2 · firmware twin</b><br/>a recorded session replays<br/>identically; twin on the<br/>standard robot_models model<br/><i>oracle: the device's replies</i>"]
+  d1 --> d2["<b>D2 · firmware twin</b><br/>a recorded session replays<br/>identically; twin on the<br/>standard robot_models model,<br/>and moves it<br/><i>oracle: the device's replies</i>"]
   d2 --> d3["<b>D3 · protocol</b><br/>satisfies its part type's<br/>Protocol, typed answers<br/><i>oracle: the Protocol</i>"]
   d3 -. "robot_components' ladder" .-> c["C0 wraps · C1 ports · C2 RobotDx"]
 ```
@@ -18,7 +18,7 @@ flowchart LR
     |---|---|---|---|---|
     | **D0** vendor only | the maker's SDK alone, no wrapping | the device | the driver's own `examples/00_vendor_only.py`, on each claimed device plugged in | no: opt in with `ROBOT_DRIVERS_HARDWARE=1` |
     | **D1** our driver | robot_msgs ⇄ the vendor's types and back, for the type's standard messages | the round trip | `test_d1_messages_round_trip`, `test_d1_covers_the_standard_messages`, `test_d1_a_lossy_codec_fails` | yes |
-    | **D2** firmware twin | a recorded real session replays identically (every accept, reject, clamp); the twin runs on robot_models' standard model | the device's recorded replies; robot_models' inner contract | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance` | yes |
+    | **D2** firmware twin | a recorded real session replays identically (every accept, reject, clamp); the twin runs on robot_models' standard model, and moves it (commanded through the outside, the model inside the running twin is what moves; `read()` reads it) | the device's recorded replies; robot_models' inner contract | `test_twin_conformance`, `test_recorded_sessions_replay_identically`, `test_the_twin_runs_on_the_standard_model`, `test_inner_model_conformance`, `test_the_twin_moves_its_model` | yes |
     | **D3** protocol | the driver satisfies its part type's Protocol, every call answering with the contract's types | the Protocol + the contract | `test_d3_protocol` | yes |
 
 === "Source"

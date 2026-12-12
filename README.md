@@ -80,7 +80,7 @@ print(report)
 ```text
 True
 [0.]
-ServoDriver: 15 pass, 0 fail
+ServoDriver: 16 pass, 0 fail
 ```
 <!-- --8<-- [end:quickstart] -->
 

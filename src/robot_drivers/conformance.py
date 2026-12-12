@@ -231,7 +231,7 @@ def check_utilities(case: Case) -> None:
         extras = _offered_optional(part, case.contract)
         simulated = part.simulated is True
     # WHY folded into this check, not columns of their own: every driver's matrix keeps its columns and counts
-    # ("ServoDriver: 15 pass"), and a driver offering none of them is judged exactly as before.
+    # ("ServoDriver: 16 pass"), and a driver offering none of them is judged exactly as before.
     if simulated:
         for name in extras:
             _OPTIONAL_RUNS.get(name, _runs_ok)(case, name)
@@ -740,6 +740,137 @@ _COMMAND_RULES: dict[str, Callable[[Any], None]] = {
 }
 
 
+# ------------------------------------------------------------------------------- a twin moves its own model
+
+TWIN_AGREE_FRACTION = 0.01  # the outside and the model inside agree to 1 % of the step (0.057 deg): an encoder's quantum
+CAMERA_EXPOSURES_S = (0.0005, 0.001)  # the camera_model rule's pair: twice the exposure, a brighter frame
+
+
+class NotATwin(NotApplicable):
+    """The part has no physics `model` to look inside (a real backend, whose inside is the metal): n/a in the suite;
+    ``DriverRulers.test_the_twin_moves_its_model`` fails it when the driver declares an inner seam."""
+
+
+def _model_of(part: Any) -> Any:
+    model = getattr(part, "model", None)
+    if model is None:
+        raise NotATwin(f"{part.name!r} has no `model`: not a twin (a real backend's inside is the metal)")
+    return model
+
+
+def _inner_reader(part: Any, model: Any, *, joint: bool) -> Callable[[], Any]:
+    """`read()` of the model INSIDE the twin through robot_models' inner contract (`InnerModel`), never the twin's own
+    bookkeeping: a fresh adapter per read (a bare float joint's JOINT_MODEL wrapper caches its state until commanded).
+    A stepped callable keeps its latest output only in the adapter that pushed it, so there the twin's own `inner` is
+    read, and only when it wraps this very `model`."""
+    from robot_models.interfaces.signatures import InnerModel  # noqa: PLC0415
+
+    from robot_drivers.foc import model_slot  # noqa: PLC0415  WHY lazy: foc imports the twin protocols, which import this
+
+    def adapter() -> InnerModel:
+        # WHY model_slot for a joint: a bare float JointModel reads through JOINT_MODEL only once the slot wraps it.
+        return model_slot(model, name=part.name) if joint else InnerModel.of(model)
+
+    try:
+        fresh = adapter()
+    except TypeError as why:
+        raise NotATwin(f"{part.name!r}'s `model` is a {type(model).__name__}, not a robot_models model: {why}") from None
+    if fresh.mode != "stepped":
+        return lambda: adapter().read()
+    own = getattr(part, "inner", None)
+    if isinstance(own, InnerModel) and own.model is model:
+        return own.read
+    raise NotApplicable(f"{part.name!r}'s model ({type(model).__name__}) is a stepped callable the twin pushes through no "
+                        "`inner` of its own: its output cannot be read back")
+
+
+# --8<-- [start:twin-model]
+def _servo_twin_model(part: Any, model: Any) -> None:
+    """Step the servo through its outside; the model inside must have moved the step, and the outside reads it."""
+    read_model = _inner_reader(part, model, joint=True)
+    # WHY one tick in place first: a stepped model has no output until it is pushed once.
+    hold = _position(part)
+    state = _tick(part, ServoCommand(name=(part.name,), position=np.array([hold]), velocity=np.zeros(1)))
+    outside_start, inside_start = _scalar(state.position), _scalar(read_model().position)
+    target = outside_start + SERVO_STEP_RAD
+    for _ in range(TICKS):
+        state = _tick(part, ServoCommand(name=(part.name,), position=np.array([target]), velocity=np.zeros(1)))
+    outside, inside = _scalar(state.position), _scalar(read_model().position)
+    moved = inside - inside_start
+    assert abs(moved - SERVO_STEP_RAD) <= TRACK_FRACTION * SERVO_STEP_RAD, (
+        f"commanded a {math.degrees(SERVO_STEP_RAD):.2f} deg step through the outside: the model inside the twin "
+        f"moved {math.degrees(moved):.3f} deg (read() moved {math.degrees(outside - outside_start):.3f} deg): the "
+        f"twin does not move its own model")
+    # WHY relative to the start: the outside's zero (set_zero, an encoder offset) may sit anywhere in the model's frame.
+    disagree = (outside - outside_start) - moved
+    assert abs(disagree) <= TWIN_AGREE_FRACTION * SERVO_STEP_RAD, (
+        f"read() and the model inside the twin disagree by {math.degrees(disagree):.3f} deg after a "
+        f"{math.degrees(SERVO_STEP_RAD):.2f} deg step: the outside does not read the inside")
+    part.command(ServoCommand(name=(part.name,), position=np.array([math.nan]), mode=("stop",)))
+
+
+def _camera_twin_model(part: Any, model: Any) -> None:
+    """Set the exposure through the outside; the model inside must render at it, and the outside returns its frame."""
+    if part.settings().exposure_time is None:
+        raise NotApplicable(f"{part.name!r} takes no exposure_time")
+    read_model = _inner_reader(part, model, joint=False)
+    inside, outside = [], []
+    for exposure_s in CAMERA_EXPOSURES_S:
+        part.configure(replace(_blank(type(part.settings())), exposure_time=exposure_s))
+        frame = part.read()
+        outside.append((frame.color if isinstance(frame, RgbdFrame) else frame).data)  # an Image's or a cube's pixels
+        inside.append(read_model())
+    dim, bright = (float(np.mean(f.color.data)) for f in inside)
+    assert bright > dim, (
+        f"doubled the exposure through the outside ({CAMERA_EXPOSURES_S[0]} -> {CAMERA_EXPOSURES_S[1]} s): the model "
+        f"inside the twin did not render brighter (mean {dim:.4g} -> {bright:.4g}): the twin does not render through "
+        "its own model")
+    for exposure_s, seen, rendered in zip(CAMERA_EXPOSURES_S, outside, inside, strict=True):
+        ours, theirs = _channels(seen), _grey(rendered.color.data)
+        assert ours[0].shape == theirs.shape, (
+            f"at {exposure_s} s the frame read() returns is {ours[0].shape[1]}x{ours[0].shape[0]}, the model inside the "
+            f"twin rendered {theirs.shape[1]}x{theirs.shape[0]}")
+        # WHY the best channel's |correlation|, not equality: the outside develops the model's linear frame through its
+        # own ISP (rgb8 or bgr8, gamma, a test card's (level, flipped, 1 - level) mapping, a spectral cube's bands).
+        alike = max(_correlation(channel, theirs) for channel in ours)
+        assert alike >= 0.99, (
+            f"at {exposure_s} s the frame read() returns is not the one the model inside the twin rendered "
+            f"(best channel correlation {alike:.3f}): the outside does not read the inside")
+
+
+def _grey(data: Any) -> np.ndarray:
+    """One float per pixel: the channel mean of a colour image, the image itself when it has one channel."""
+    values = np.asarray(data, dtype=float)
+    return values.mean(axis=-1) if values.ndim == 3 else values
+
+
+def _channels(data: Any) -> list[np.ndarray]:
+    values = np.asarray(data, dtype=float)
+    return [values[..., index] for index in range(values.shape[-1])] if values.ndim == 3 else [values]
+
+
+def _correlation(a: np.ndarray, b: np.ndarray) -> float:
+    """|Pearson correlation| of two images; 0 when either is flat (nothing to correlate)."""
+    a, b = a.reshape(-1) - a.mean(), b.reshape(-1) - b.mean()
+    scale = float(np.sqrt(np.dot(a, a) * np.dot(b, b)))
+    return abs(float(np.dot(a, b))) / scale if scale > 0.0 else 0.0
+
+
+_TWIN_RULES: dict[str, Callable[[Any, Any], None]] = {"servo": _servo_twin_model, "camera": _camera_twin_model}
+
+
+def check_twin_model(case: Case) -> None:
+    """Twins only: commanded through the outside, the robot_models model INSIDE the twin (`model`) is what moves, and
+    `read()` reads it. Declaring a standard model is not using it (Zach, 2026-12-12)."""
+    rule = _TWIN_RULES.get(case.contract.part_type)
+    if rule is None:
+        raise NotApplicable(f"no Twin protocol for a {case.contract.part_type} yet (robot_drivers.twin.TWINS)")
+    with _Opened(case) as part:
+        _simulated(part)
+        rule(part, _model_of(part))
+# --8<-- [end:twin-model]
+
+
 def check_encoder_zero(case: Case) -> None:
     if case.contract.part_type != "encoder":
         raise NotApplicable("only an encoder has a zero offset")
@@ -766,7 +897,7 @@ _ALL: tuple[Check, ...] = tuple(
     Check(_CHECK_NAMES.get(fn.__name__, fn.__name__.removeprefix("check_")), (fn.__doc__ or "").strip(), fn)
     for fn in (
         check_surface, check_no_threads, check_utilities, check_lifecycle, check_diagnostics, check_read,
-        check_camera_info, check_command, check_settings, check_configure, check_configure_refuses, check_check_comms,
+        check_camera_info, check_command, check_twin_model, check_settings, check_configure, check_configure_refuses, check_check_comms,
         check_unknown_utility, check_dry_run, check_reboot, check_identify, check_encoder_zero,
     )
 )
