@@ -225,3 +225,44 @@ def test_ignore_step_replaces_the_named_firmware_method_and_a_spec_needs_a_twin(
     assert isinstance(DriverSpec(name="x", contract=CAMERA_RGBD, parts={"twin": lambda: IdealCamera("w", "rgbd")})
                       .mutant(), IgnoringCommands)
     assert Exchange("settings").to_dict() == {"op": "settings", "reply": {}}
+
+
+# --- a twin must move its own model (Zach, 2026-12-12) ---------------------------------------------------------------
+
+
+def test_a_twin_that_moves_its_model_passes_and_a_decoy_model_fails_the_model_ruler(tmp_path):
+    # WHY a child run: the ruler and its mutant are DriverRulers tests a driver inherits, judged as a driver repo sees them.
+    outcomes = _run(tmp_path, """
+        from robot_drivers.driver_rulers import DriverRulers
+        from robot_drivers.driver_spec import UnusedModel
+        from robot_drivers.generic_spec import CAMERA_SPEC, SERVO_SPEC
+        import dataclasses
+
+        class TestServo(DriverRulers):
+            spec = SERVO_SPEC
+
+        class TestCamera(DriverRulers):
+            spec = CAMERA_SPEC
+
+        class TestDecoyServo(DriverRulers):
+            spec = dataclasses.replace(SERVO_SPEC, name="decoy servo", parts={"twin": SERVO_SPEC.model_mutant})
+    """)
+    for twin in ("TestServo", "TestCamera"):
+        assert outcomes[f"{twin}::test_the_twin_moves_its_model"] == "passed"
+        assert outcomes[f"{twin}::test_a_twin_whose_model_is_a_decoy_fails_the_model_ruler"] == "passed"
+    assert outcomes["TestDecoyServo::test_the_twin_moves_its_model"] == "failed"
+    assert outcomes["TestDecoyServo::test_the_twin_runs_on_the_standard_model"] == "passed"  # declared standard ...
+    assert outcomes["TestDecoyServo::test_twin_conformance[command]"] == "passed"  # ... and the outside tracks
+
+
+def test_a_part_type_with_no_twin_protocol_skips_the_model_ruler(tmp_path):
+    outcomes = _run(tmp_path, """
+        from robot_drivers import GRIPPER, GenericGripperDriver
+        from robot_drivers.driver_rulers import DriverRulers
+        from robot_drivers.driver_spec import DriverSpec
+
+        class TestGripper(DriverRulers):
+            spec = DriverSpec(name="gripper", contract=GRIPPER, parts={"twin": lambda: GenericGripperDriver("claw")})
+    """)
+    assert outcomes["TestGripper::test_the_twin_moves_its_model"] == "skipped"
+    assert outcomes["TestGripper::test_a_twin_whose_model_is_a_decoy_fails_the_model_ruler"] == "skipped"
