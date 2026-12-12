@@ -21,7 +21,8 @@ GenericFOCDriver is what it should kinda be called, it is just one possible impl
 What differs between FOC drivers is only the firmware between the two: `GenericFOCDriver` runs a textbook loop,
 driver_moteus' `MoteusServoPart` runs the moteus board's own loop (Zach: "they are different code ... the driver moteus
 one needs to be updated to use the same model slot"). A real backend answers the same outside; its inside is the metal,
-so it has no model slot and is a `ServoDriver`, not a `FocDriver`. The shared ruler is `robot_drivers.foc_rulers`.
+so it has no model slot and is a `ServoDriver`, not a `FocDriver`. Since 2026-12-11 every FOC driver is a `ServoTwin`
+(robot_drivers.twin), the slot generalized to the part type. The shared ruler is `robot_drivers.foc_rulers`.
 """
 
 from __future__ import annotations
@@ -30,14 +31,16 @@ from typing import Any, Protocol, runtime_checkable
 
 from robot_models.interfaces.signatures import InnerModel
 
-from robot_drivers.servo import ServoDriver
+from robot_drivers.twin import ServoTwin
 
 
 @runtime_checkable
-class FocDriver(ServoDriver, Protocol):
-    """SERVO on the outside; on the inside, `model` (as it was handed in) pushed only through `inner` (`model_slot`)."""
+class FocDriver(ServoTwin, Protocol):
+    """SERVO on the outside; on the inside, `model` (as it was handed in) pushed only through `inner` (`model_slot`).
 
-    model: Any
+    A `ServoTwin` (robot_drivers.twin) that also exposes the slot and its firmware's period."""
+
+    model: Any  # WHY Any, not ServoTwin's JointModel: the slot takes every shape model_slot documents
     inner: InnerModel
     period_s: float
 

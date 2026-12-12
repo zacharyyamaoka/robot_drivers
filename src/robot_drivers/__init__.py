@@ -21,7 +21,9 @@
 | SwitchDriver (kind light) | robot_msgs SwitchState (on) | robot_msgs SwitchCommand (on/off) | robot_msgs SwitchConfig | check_comms, reboot, identify (flash) |
 
 Every part also answers `status()`, `diagnostics()`, `utilities()`, `run(name, dry_run=False)` and `close()`; each
-utility is also a method of its own (`driver.reboot()`). The stock driver of each is `Generic<Type>Driver`.
+utility is also a method of its own (`driver.reboot()`). The stock driver of each is `Generic<Type>Driver`. A twin
+(`ServoTwin`, `CameraTwin`: robot_drivers.twin) is a driver of that type whose inside is a robot_models model, `model`;
+every stock servo and camera driver is one.
 
 WHY a package of its own (Zach, 2026-12-10): "I am proposing a new robot_drivers package. we use the types from robot
 models ... we just make different protocols for the drivers and the acceptance tests for each of them ... anything that
@@ -104,6 +106,7 @@ DRIVER_TYPES: dict[str, type] = {key: c.protocol for key, c in CONTRACTS.items()
 from robot_models.interfaces.base import ActuatorBase, PartBase
 # WHY the generic firmware before the stock drivers: they are it, over the M0 models (robot_models docs/peps/0012)
 from robot_drivers.generic import GenericCamera, GenericFOCDriver
+from robot_drivers.twin import TWINS, CameraTwin, ServoTwin
 from robot_drivers.foc import FocDriver, model_slot
 from robot_drivers.ideal import (
     GenericCameraDriver,
@@ -138,6 +141,7 @@ __all__ = [
     "ServoDriver", "GripperDriver", "ConveyorDriver", "EncoderDriver", "ComputeDriver", "CanBusDriver", "SwitchDriver",
     "CameraDriver", "RgbCameraDriver", "RgbdCameraDriver", "HyperspectralCameraDriver",
     "CpuDriver", "MemoryDriver", "GpuDriver", "FanDriver", "DiskDriver", "NetworkInterfaceDriver", "FocDriver",
+    "ServoTwin", "CameraTwin", "TWINS",
     "GenericServoDriver", "GenericGripperDriver", "GenericConveyorDriver", "GenericEncoderDriver",
     "GenericCameraDriver", "GenericRgbCameraDriver", "GenericRgbdCameraDriver", "GenericHyperspectralCameraDriver",
     "GenericComputeDriver", "GenericCpuDriver", "GenericMemoryDriver", "GenericGpuDriver", "GenericFanDriver",
