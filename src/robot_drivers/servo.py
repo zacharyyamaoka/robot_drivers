@@ -1,7 +1,7 @@
 """The servo's outside: one joint, `ServoCommand` in, `ServoState` out, on any maker and any backend.
 
-    from robot_drivers import IdealServo, ServoSettings
-    servo = IdealServo("hinge")
+    from robot_drivers import GenericServoDriver, ServoSettings
+    servo = GenericServoDriver("hinge")
     servo.read()                                   # ServoState named ("hinge",)
     servo.configure(ServoSettings(max_effort=2.0)) # ServoSettings read back
     servo.run("identify")                          # Identify (wiggle): +-5 deg, three cycles, back where it started
@@ -20,12 +20,17 @@ from typing import Protocol, runtime_checkable
 # `configure`. Same fields, units and checks as the dataclass that lived here; CameraSettings already works this way.
 from robot_msgs.control import ServoCommand, ServoSettings, ServoState
 
-from robot_models.interfaces.core import Contract, Part, Utility
+from robot_models.interfaces.core import Part, UtilityResult
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 from robot_drivers.pages import SERVO_PAGE
 
 
+@driver_type("servo", page=SERVO_PAGE)
 @runtime_checkable
-class Servo(Part, Protocol):
+class ServoDriver(Part, Protocol):
+    """Anything that drives one servo joint (the generic driver, a vendor's twin, the vendor's real board)."""
+
     def read(self) -> ServoState: ...
 
     def command(self, command: ServoCommand) -> None: ...
@@ -34,15 +39,25 @@ class Servo(Part, Protocol):
 
     def configure(self, changes: ServoSettings) -> ServoSettings: ...
 
+    @utility(title="Check communication", effect="query",
+             summary="read it once and report the joint that answered and how fast")
+    def check_comms(self) -> UtilityResult: ...
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "read it once and report the joint that answered and how fast",
-                      "query")
-RESET = Utility("reset", "Reset…", "restart it: live settings return to the stored ones, the joint stops", "interrupts")
-IDENTIFY = Utility("identify", "Identify (wiggle)", "a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then "
-                   "hold where it started", "moves")
-UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
+    @utility(title="Reset…", effect="interrupts",
+             summary="restart it: live settings return to the stored ones, the joint stops")
+    def reset(self) -> UtilityResult: ...
 
-SERVO = Contract("servo", Servo, ServoSettings, ServoState, ServoCommand, ("check_comms", "reset", "identify"),
-                 page=SERVO_PAGE)
+    @utility(title="Identify (wiggle)", effect="moves",
+             summary="a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started")
+    def identify(self) -> UtilityResult: ...
 
-__all__ = ["SERVO", "Servo", "ServoSettings", "UTILITIES"]
+
+UTILITIES = utilities_of(ServoDriver)
+CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+
+SERVO = ServoDriver.__contract__
+"""The servo's Contract, derived from `ServoDriver` (docs/peps/0008); kept for the code that reads a Contract."""
+
+__getattr__ = renamed(__name__, {"Servo": "ServoDriver"}, globals())
+
+__all__ = ["SERVO", "ServoDriver", "ServoSettings", "UTILITIES"]

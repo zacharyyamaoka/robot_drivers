@@ -1,8 +1,8 @@
 """The camera's outside, one for every camera: rgb, rgbd and hyperspectral differ only in the frame `read()` returns.
 
-    from robot_drivers import IdealCamera
+    from robot_drivers import GenericRgbCameraDriver
     from robot_msgs.sensor import CameraSettings
-    camera = IdealCamera("front", "rgb")       # or "rgbd", "hyperspectral": the same calls
+    camera = GenericRgbCameraDriver("front")   # or GenericRgbdCameraDriver, GenericHyperspectralCameraDriver
     camera.read()                              # Image | RgbdFrame | SpectralFrame
     camera.camera_info()                       # robot_msgs CameraInfo
     camera.configure(CameraSettings(exposure_time=0.004))
@@ -30,7 +30,9 @@ import numpy as np
 from robot_msgs.sensor import CameraInfo, CameraSettings, Image, RgbdFrame
 from robot_msgs.std import Header
 
-from robot_models.interfaces.core import Contract, Part, Utility
+from robot_models.interfaces.core import Part, UtilityResult
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 from robot_drivers.pages import CAMERA_HYPERSPECTRAL_PAGE, CAMERA_RGB_PAGE, CAMERA_RGBD_PAGE
 
 
@@ -70,7 +72,10 @@ CAMERA_FRAMES: dict[str, type] = {"rgb": Image, "rgbd": RgbdFrame, "hyperspectra
 
 
 @runtime_checkable
-class Camera(Part, Protocol[Frame]):
+class CameraDriver(Part, Protocol[Frame]):
+    """The calls every camera answers, any kind: what a wrapper over "a camera" (TriggeredCamera) needs. Not a driver
+    type of its own: a driver claims one of the kinds below, whose `read()` names its frame."""
+
     kind: str  # "rgb" | "rgbd" | "hyperspectral"
 
     def read(self) -> Frame: ...
@@ -81,24 +86,63 @@ class Camera(Part, Protocol[Frame]):
 
     def configure(self, changes: CameraSettings) -> CameraSettings: ...
 
+    @utility(title="Check communication", effect="query",
+             summary="take one frame and report its size and how fast it came")
+    def check_comms(self) -> UtilityResult: ...
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "take one frame and report its size and how fast it came",
-                      "query")
-RESET = Utility("reset", "Reset…", "restart the camera: the stream drops and comes back at the stored settings", "interrupts")
-IDENTIFY = Utility("identify", "Identify (snapshot)", "take one frame and report what it shows", "interrupts")
-UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
+    @utility(title="Reset…", effect="interrupts",
+             summary="restart the camera: the stream drops and comes back at the stored settings")
+    def reset(self) -> UtilityResult: ...
 
-_STANDARD = ("check_comms", "reset", "identify")
-CAMERA_RGB = Contract("camera", Camera, CameraSettings, Image, None, _STANDARD, kind="rgb", page=CAMERA_RGB_PAGE)
-CAMERA_RGBD = Contract("camera", Camera, CameraSettings, RgbdFrame, None, _STANDARD, kind="rgbd", page=CAMERA_RGBD_PAGE)
-CAMERA_HYPERSPECTRAL = Contract("camera", Camera, CameraSettings, SpectralFrame, None, _STANDARD, kind="hyperspectral",
-                                page=CAMERA_HYPERSPECTRAL_PAGE)
+    @utility(title="Identify (snapshot)", effect="interrupts", summary="take one frame and report what it shows")
+    def identify(self) -> UtilityResult: ...
 
-RgbCamera = Camera[Image]
-RgbdCamera = Camera[RgbdFrame]
-HyperspectralCamera = Camera[SpectralFrame]
+
+UTILITIES = utilities_of(CameraDriver)
+CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+
+
+# WHY one protocol per kind (proposal B, 2026-12-11): with one Camera[Frame] the read type was a TypeVar and the kind
+# lived only in the hand-written Contract; a kind's own protocol names its frame, so its Contract is derived.
+
+
+@driver_type("camera", page=CAMERA_RGB_PAGE, kind="rgb")
+@runtime_checkable
+class RgbCameraDriver(CameraDriver[Image], Protocol):
+    """A colour camera: `read()` -> robot_msgs `Image`."""
+
+    def read(self) -> Image: ...
+
+
+@driver_type("camera", page=CAMERA_RGBD_PAGE, kind="rgbd")
+@runtime_checkable
+class RgbdCameraDriver(CameraDriver[RgbdFrame], Protocol):
+    """A depth camera: `read()` -> robot_msgs `RgbdFrame` (colour + depth)."""
+
+    def read(self) -> RgbdFrame: ...
+
+
+@driver_type("camera", page=CAMERA_HYPERSPECTRAL_PAGE, kind="hyperspectral")
+@runtime_checkable
+class HyperspectralCameraDriver(CameraDriver[SpectralFrame], Protocol):
+    """A hyperspectral camera: `read()` -> `SpectralFrame` (lines, pixels, bands)."""
+
+    def read(self) -> SpectralFrame: ...
+
+
+CAMERA_RGB = RgbCameraDriver.__contract__
+CAMERA_RGBD = RgbdCameraDriver.__contract__
+CAMERA_HYPERSPECTRAL = HyperspectralCameraDriver.__contract__
+
+CAMERA_DRIVERS: dict[str, type] = {"rgb": RgbCameraDriver, "rgbd": RgbdCameraDriver,
+                                   "hyperspectral": HyperspectralCameraDriver}
+"""Camera kind -> its driver type."""
+
+__getattr__ = renamed(__name__, {"Camera": "CameraDriver", "RgbCamera": "RgbCameraDriver",
+                                 "RgbdCamera": "RgbdCameraDriver", "HyperspectralCamera": "HyperspectralCameraDriver"},
+                      globals())
 
 __all__ = [
-    "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "Camera", "HyperspectralCamera", "RgbCamera",
-    "RgbdCamera", "RgbdFrame", "SpectralFrame", "UTILITIES",
+    "CAMERA_DRIVERS", "CAMERA_FRAMES", "CAMERA_HYPERSPECTRAL", "CAMERA_RGB", "CAMERA_RGBD", "CameraDriver",
+    "HyperspectralCameraDriver", "RgbCameraDriver", "RgbdCameraDriver", "RgbdFrame", "SpectralFrame", "UTILITIES",
 ]

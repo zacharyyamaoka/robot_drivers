@@ -1,8 +1,8 @@
 """The gripper's outside: robot_msgs `GripperCommand` (width m, max_effort N) in, a `JointState` of its width out.
 
-    from robot_drivers import IdealGripper
+    from robot_drivers import GenericGripperDriver
     from robot_msgs.control import GripperCommand
-    gripper = IdealGripper("claw")
+    gripper = GenericGripperDriver("claw")
     gripper.command(GripperCommand(width=0.02, max_effort=10.0))
     gripper.read()                       # JointState named ("claw",): position = width (m), effort = grip force (N)
 
@@ -19,7 +19,9 @@ from typing import Protocol, runtime_checkable
 from robot_msgs.control import GripperCommand
 from robot_msgs.sensor import JointState
 
-from robot_models.interfaces.core import Contract, Part, Utility, finite_or_none
+from robot_models.interfaces.core import Part, UtilityResult, finite_or_none
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -35,8 +37,11 @@ class GripperSettings:
             object.__setattr__(self, name, finite_or_none("GripperSettings", name, getattr(self, name), positive=True))
 
 
+@driver_type("gripper")
 @runtime_checkable
-class Gripper(Part, Protocol):
+class GripperDriver(Part, Protocol):
+    """Anything that drives a gripper: `GripperCommand` in, a `JointState` of its width out."""
+
     def read(self) -> JointState: ...
 
     def command(self, command: GripperCommand) -> None: ...
@@ -45,12 +50,22 @@ class Gripper(Part, Protocol):
 
     def configure(self, changes: GripperSettings) -> GripperSettings: ...
 
+    @utility(title="Check communication", effect="query", summary="read its width once and report how fast it answered")
+    def check_comms(self) -> UtilityResult: ...
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "read its width once and report how fast it answered", "query")
-RESET = Utility("reset", "Reset…", "restart it: live settings return to the stored ones, the jaws stop", "interrupts")
-IDENTIFY = Utility("identify", "Identify (twitch)", "open the jaws a few millimetres and back", "moves")
-UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
+    @utility(title="Reset…", effect="interrupts",
+             summary="restart it: live settings return to the stored ones, the jaws stop")
+    def reset(self) -> UtilityResult: ...
 
-GRIPPER = Contract("gripper", Gripper, GripperSettings, JointState, GripperCommand, ("check_comms", "reset", "identify"))
+    @utility(title="Identify (twitch)", effect="moves", summary="open the jaws a few millimetres and back")
+    def identify(self) -> UtilityResult: ...
 
-__all__ = ["GRIPPER", "Gripper", "GripperSettings", "UTILITIES"]
+
+UTILITIES = utilities_of(GripperDriver)
+CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+
+GRIPPER = GripperDriver.__contract__
+
+__getattr__ = renamed(__name__, {"Gripper": "GripperDriver"}, globals())
+
+__all__ = ["GRIPPER", "GripperDriver", "GripperSettings", "UTILITIES"]

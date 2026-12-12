@@ -1,7 +1,7 @@
 """A camera that tags a snapshot on a trigger: one API for always-on (stream) and triggered (on_demand) cameras.
 
-    from robot_drivers import IdealCamera, TriggeredCamera
-    camera = TriggeredCamera(IdealCamera("front", "rgbd"), mode="stream", max_skew_s=0.1)
+    from robot_drivers import GenericRgbdCameraDriver, TriggeredCamera
+    camera = TriggeredCamera(GenericRgbdCameraDriver("front"), mode="stream", max_skew_s=0.1)
     camera.trigger(now_s, "clear_view")    # the controller fires this when the arm leaves the view
     camera.read()                          # each stream frame passes through; the first at/after the trigger is tagged
     for tagged in camera.poll():           # TaggedFrame: .tag .frame .frame_stamp_s .skew_s .stale
@@ -14,7 +14,7 @@ max_skew_s" is the alarm, not the selection rule: a late frame is still delivere
 WHY the trigger is a plain call (Zach): the camera trigger lives in the low-level controller, not the behaviour tree; this
 class only keeps the flag and does the tagging. Pure and synchronous like every part outside (no thread, no callback).
 
-It is still a `Camera`: name, kind, camera_info, settings, configure, utilities, run, status, diagnostics and close are
+It is still a `CameraDriver`: name, kind, camera_info, settings, configure, utilities, run, status, diagnostics and close are
 the wrapped camera's.
 """
 
@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from robot_drivers.camera import Camera
+from robot_drivers.camera import CameraDriver
 from robot_models.interfaces.core import Utility, UtilityResult
 
 MODES = ("stream", "on_demand")
@@ -46,7 +46,7 @@ class _PendingTrigger:
 
 
 class TriggeredCamera:
-    def __init__(self, camera: Camera, *, mode: Literal["stream", "on_demand"] = "stream", max_skew_s: float = 0.1) -> None:
+    def __init__(self, camera: CameraDriver, *, mode: Literal["stream", "on_demand"] = "stream", max_skew_s: float = 0.1) -> None:
         if mode not in MODES:
             raise ValueError(f"mode {mode!r} is not one of {MODES}")
         self.camera = camera
@@ -133,6 +133,15 @@ class TriggeredCamera:
 
     def run(self, name: str, *, dry_run: bool = False) -> UtilityResult:
         return self.camera.run(name, dry_run=dry_run)
+
+    def check_comms(self) -> UtilityResult:
+        return self.run("check_comms")
+
+    def reset(self) -> UtilityResult:
+        return self.run("reset")
+
+    def identify(self) -> UtilityResult:
+        return self.run("identify")
 
     def close(self) -> None:
         self.camera.close()

@@ -129,7 +129,10 @@ def test_every_in_repo_implementation_conforms(case: Case, check) -> None:
 def test_every_contract_has_a_case_and_the_cameras_share_one_outside() -> None:
     assert {case.contract.key for case in CASES} == set(CONTRACTS) | set(COMPUTER_PARTS)  # WHY the union: interfaces.__init__ (peer-owned) does not list the parts yet
     cameras = [CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL]
-    assert {c.protocol for c in cameras} == {Camera} and {c.settings_type for c in cameras} == {CameraSettings}
+    # WHY one protocol per kind over one shared outside (docs/peps/0008): each kind's protocol names its frame; every
+    # one is a `Camera` (now CameraDriver), the calls they all share.
+    assert all(Camera in c.protocol.__mro__ for c in cameras) and len({c.protocol for c in cameras}) == 3
+    assert {c.settings_type for c in cameras} == {CameraSettings}
     assert {c.calls for c in cameras} == {CAMERA_RGB.calls} and len({c.read_type for c in cameras}) == 3
     assert {CONVEYOR.protocol, ENCODER.protocol, GRIPPER.protocol} == {Conveyor, Encoder, Gripper}
 

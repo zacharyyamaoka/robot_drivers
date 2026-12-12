@@ -11,11 +11,11 @@ A driver (driver_moteus, driver_realsense, driver_obsbot) fills one ``DriverSpec
    the inner contract's conformance suite on it, and a model made to ignore its commands held red there too.
 
     from pathlib import Path
-    from robot_drivers import SERVO, IdealServo
+    from robot_drivers import SERVO, GenericServoDriver
     from robot_drivers.driver_spec import DriverSpec
 
     spec = DriverSpec(name="ideal servo", contract=SERVO,
-                      parts={"twin": lambda: IdealServo("hinge")},
+                      parts={"twin": lambda: GenericServoDriver("hinge")},
                       replay_bundle=Path("docs/evidence"))
     print(spec.case().name, [path.name for path in spec.sessions()])
 

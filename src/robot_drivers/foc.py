@@ -21,7 +21,7 @@ GenericFOCDriver is what it should kinda be called, it is just one possible impl
 What differs between FOC drivers is only the firmware between the two: `GenericFOCDriver` runs a textbook loop,
 driver_moteus' `MoteusServoPart` runs the moteus board's own loop (Zach: "they are different code ... the driver moteus
 one needs to be updated to use the same model slot"). A real backend answers the same outside; its inside is the metal,
-so it has no model slot and is a `Servo`, not a `FocDriver`. The shared ruler is `robot_drivers.foc_rulers`.
+so it has no model slot and is a `ServoDriver`, not a `FocDriver`. The shared ruler is `robot_drivers.foc_rulers`.
 """
 
 from __future__ import annotations
@@ -30,11 +30,11 @@ from typing import Any, Protocol, runtime_checkable
 
 from robot_models.interfaces.signatures import InnerModel
 
-from robot_drivers.servo import Servo
+from robot_drivers.servo import ServoDriver
 
 
 @runtime_checkable
-class FocDriver(Servo, Protocol):
+class FocDriver(ServoDriver, Protocol):
     """SERVO on the outside; on the inside, `model` (as it was handed in) pushed only through `inner` (`model_slot`)."""
 
     model: Any

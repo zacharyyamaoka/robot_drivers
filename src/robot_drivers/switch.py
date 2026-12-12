@@ -1,8 +1,8 @@
 """The switch's outside, one for every relay-switched load: on or off, read back, with a dead-man watchdog.
 
-    from robot_drivers import IdealSwitch
+    from robot_drivers import GenericSwitchDriver
     from robot_msgs.control import SwitchCommand, SwitchSettings
-    lamps = IdealSwitch("lamps", "light")                # kind "light" (vacuum, air_valve later): the same calls
+    lamps = GenericSwitchDriver("lamps", "light")        # kind "light" (vacuum, air_valve later): the same calls
     lamps.command(SwitchCommand(name=("lamps",), on=True))
     lamps.read()                                         # SwitchState named ("lamps",): on, as the device reads it back
     lamps.configure(SwitchSettings(watchdog_timeout=10.0))   # s; off after 10 s without a command (0 = latched)
@@ -26,7 +26,9 @@ from typing import Protocol, runtime_checkable
 # DataRecorder; the servo's and camera's settings already work this way.
 from robot_msgs.control import SwitchCommand, SwitchSettings, SwitchState
 
-from robot_models.interfaces.core import Contract, Part, Utility
+from robot_models.interfaces.core import Part, UtilityResult
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 from robot_drivers.pages import SWITCH_PAGE
 
 SWITCH_KINDS: tuple[str, ...] = ("light",)
@@ -34,8 +36,13 @@ SWITCH_KINDS: tuple[str, ...] = ("light",)
 switches one."""
 
 
+# WHY the light kind on this protocol: today every switch is a light; a vacuum or air valve takes the same messages, so
+# it becomes a second decorated protocol (or this one's kind list) when a driver switches one (PEP 0003).
+@driver_type("switch", page=SWITCH_PAGE, kind="light")
 @runtime_checkable
-class Switch(Part, Protocol):
+class SwitchDriver(Part, Protocol):
+    """Anything that switches a relay-switched load on or off and reads it back."""
+
     kind: str  # "light"
 
     def read(self) -> SwitchState: ...
@@ -46,13 +53,21 @@ class Switch(Part, Protocol):
 
     def configure(self, changes: SwitchSettings) -> SwitchSettings: ...
 
+    @utility(title="Check communication", effect="query", summary="ask the device whether it is on")
+    def check_comms(self) -> UtilityResult: ...
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "ask the device whether it is on", "query")
-RESET = Utility("reset", "Reset…", "switch it off and return the settings to the stored ones", "changes")
-IDENTIFY = Utility("identify", "Identify (flash)", "flip it for one second, then put it back as it was", "changes")
-UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
+    @utility(title="Reset…", effect="changes", summary="switch it off and return the settings to the stored ones")
+    def reset(self) -> UtilityResult: ...
 
-SWITCH_LIGHT = Contract("switch", Switch, SwitchSettings, SwitchState, SwitchCommand, ("check_comms", "reset", "identify"),
-                        kind="light", page=SWITCH_PAGE)
+    @utility(title="Identify (flash)", effect="changes", summary="flip it for one second, then put it back as it was")
+    def identify(self) -> UtilityResult: ...
 
-__all__ = ["SWITCH_KINDS", "SWITCH_LIGHT", "Switch", "SwitchCommand", "SwitchSettings", "SwitchState", "UTILITIES"]
+
+UTILITIES = utilities_of(SwitchDriver)
+CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+
+SWITCH_LIGHT = SwitchDriver.__contract__
+
+__getattr__ = renamed(__name__, {"Switch": "SwitchDriver"}, globals())
+
+__all__ = ["SWITCH_KINDS", "SWITCH_LIGHT", "SwitchCommand", "SwitchDriver", "SwitchSettings", "SwitchState", "UTILITIES"]

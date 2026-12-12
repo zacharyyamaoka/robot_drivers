@@ -8,7 +8,11 @@ below verbatim (pymdownx.snippets), so they are written once. Headings are the p
 <!-- --8<-- [start:overview] -->
 **a driver (any part type) in → the same outside contract and the same D0–D3 acceptance ladder out (ending at the protocol)**
 
-The OUTSIDE of every robot part: one protocol per part type (servo, camera, gripper, conveyor, encoder, compute, can bus), the stock generic driver behind each, and the shared driver acceptance ladder (D0 vendor-only to D3 protocol: the ladder ends at the protocol; the like_keras component and RobotDx are robot_components' component ladder, C0–C2). Anything that implements a protocol is tested by the same rulers. The physics models and the inner contracts they answer stay in robot_models.
+**Every robot part type gets three things: a protocol, a generic driver, and the tests.**
+
+1. **Protocol** — the outside of a part type: what you send it, what it reports, its settings and utilities. `ServoDriver`, `GripperDriver`, `RgbdCameraDriver`, `ConveyorDriver`, … One protocol per type; it is the whole contract.
+2. **Generic driver** — the stock implementation of each protocol. It talks to no hardware (it runs a robot_models physics model) and passes every test. `GenericServoDriver`, `GenericGripperDriver`, …
+3. **Tests** — one suite per protocol. Any driver that claims a protocol is judged by the same suite, then climbs the same D0–D3 ladder (vendor SDK → our driver → firmware twin → the protocol); the like_keras component and RobotDx are robot_components' component ladder (C0–C2).
 
 📖 **[Docs](https://zacharyyamaoka.github.io/robot_drivers/)** · [Gallery](https://zacharyyamaoka.github.io/robot_drivers/gallery/) · [Contract](https://zacharyyamaoka.github.io/robot_drivers/explanation/contract/) · [Decisions](https://zacharyyamaoka.github.io/robot_drivers/peps/)
 <!-- --8<-- [end:overview] -->
@@ -25,26 +29,53 @@ uv pip install -e /home/bam/robot_drivers   # private: no public remote yet (doc
 
 <!-- --8<-- [start:quickstart] -->
 ```python
-from robot_drivers import SERVO, IdealServo
-from robot_drivers.conformance import Case, run_case
-from robot_drivers.ladder import LEVELS
+from robot_drivers import ServoDriver, GenericServoDriver, check
 
-case = Case("ideal servo", SERVO, make=lambda: IdealServo("hinge"))
-results = [outcome.result for outcome in run_case(case)]
-print(results.count("pass"), "checks pass,", results.count("fail"), "fail")
+servo = GenericServoDriver("hinge")
+print(isinstance(servo, ServoDriver))
+print(servo.read().position)
 
-for level in LEVELS:
-    print(level.key, level.title)
+report = check(ServoDriver, lambda: GenericServoDriver("hinge"))
+print(report)
 ```
 
-A driver package adopts every rung in one file (`tests/test_driver_rulers.py`):
+```text
+True
+[0.]
+ServoDriver: 15 pass, 0 fail
+```
+
+A driver that ignores its commands fails the same suite:
+
+```python
+from robot_drivers import ServoDriver, GenericServoDriver, check
+
+class LazyServo(GenericServoDriver):
+    def command(self, command):
+        pass  # ignores every command
+
+report = check(ServoDriver, lambda: LazyServo("hinge"))
+print(report)
+for name, why in report.failed:
+    print(" -", name)
+```
 
 ```text
-from robot_drivers.driver_rulers import DriverRulers
-from driver_moteus.spec import SPEC          # a robot_drivers.driver_spec.DriverSpec
+ServoDriver: 14 pass, 1 fail
+ - command
+```
 
-class TestMoteusRulers(DriverRulers):
-    spec = SPEC
+A driver package adopts the whole ladder in one test file:
+
+```python
+from robot_drivers import ServoDriver
+from robot_drivers.testing import DriverTests
+from driver_moteus import MoteusServoDriver, MoteusServoTwin
+
+class TestMoteus(DriverTests):
+    protocol = ServoDriver
+    twin = lambda: MoteusServoTwin("hinge")
+    replay_bundle = "docs/evidence"
 ```
 <!-- --8<-- [end:quickstart] -->
 
@@ -53,13 +84,18 @@ class TestMoteusRulers(DriverRulers):
 <!-- --8<-- [start:scope] -->
 **In scope:**
 
-- The OUTSIDE of every part type: one protocol and `Contract` per type (`SERVO`, `CAMERA_RGB/RGBD/HYPERSPECTRAL`,
-  `GRIPPER`, `CONVEYOR`, `ENCODER`, `COMPUTE` and the computer's parts, `CAN_BUS`).
-- The stock generic driver per type (`GenericFOCDriver`, the `FocDriver` type's textbook implementation (docs/peps/0004), and `GenericCamera`) and the `Ideal*` parts (that driver over the M0
-  models), the `HardwareInterface*` adapters.
-- The acceptance rulers every driver inherits: `conformance` (one suite per type), `DriverRulers` + `DriverSpec`, the
+- The protocol of every part type, which is its whole contract (`@driver_type` derives the `Contract` from it;
+  docs/peps/0008): `ServoDriver`, `RgbCameraDriver` / `RgbdCameraDriver` / `HyperspectralCameraDriver`,
+  `GripperDriver`, `ConveyorDriver`, `EncoderDriver`, `ComputeDriver` and the computer's parts (`CpuDriver`, …),
+  `CanBusDriver`, `SwitchDriver`. Each utility is a method on the protocol (`driver.reboot()`, `driver.identify()`).
+- The stock generic driver per type (`GenericServoDriver`, `GenericRgbdCameraDriver`, `GenericGripperDriver`, …) over
+  the M0 models by default, `GenericFOCDriver` (the `FocDriver` type's textbook firmware, docs/peps/0004) and
+  `GenericCamera` beneath them, the `HardwareInterface*` adapters.
+- The tests every driver gets: `check(protocol, make)` (one suite per type), `robot_drivers.testing.DriverTests`, the
   D0–D3 `ladder` (D3: `check_protocol`, the driver against its part type's `robot_components.driver_protocols`
   Protocol, loaded without like_keras). `component` is a deprecated shim over `robot_components.component`.
+- The old names (`SERVO`, `Servo`, `IdealServo`, `Case`, `DriverSpec` + `DriverRulers`, …) keep importing; the
+  renamed ones warn with their new name.
 
 **Out of scope, and where to look instead:**
 
@@ -90,9 +126,9 @@ One record per real decision, in [`docs/peps/`](docs/peps/) (newest first; all o
 [docs site](https://zacharyyamaoka.github.io/robot_drivers/peps/)).
 
 <!-- package-graph:decisions — generated from docs/peps frontmatter by tools/package_graph.py -->
+- [0008 · The protocol is the contract: ServoDriver-style protocols derive their Contract, utilities are protocol methods, check() and DriverTests are the test entry](docs/peps/0008-the-protocol-is-the-contract-servodriver-style-protocols.md) — proposed, 2026-12-11
 - [0007 · RobotDx may call robot-drivers launch on a user's press, and reads each contract's page and utilities from a generated contracts.json](docs/peps/0007-robotdx-may-call-robot-drivers-launch-on-a.md) — accepted, 2026-12-11
 - [0006 · The Component Launcher is robot_drivers' registry driving udev and systemd, and a driver provides one owner builder](docs/peps/0006-the-component-launcher-is-robot-drivers-registry-driving.md) — superseded, 2026-12-11
-- [0005 · A driver registers its devices as static [[driver.match]] entries in robot-driver.toml (schema 2), and robot-drivers check is the gate](docs/peps/0005-a-driver-registers-its-devices-as-static-driver.md) — accepted, 2026-12-11
 <!-- /package-graph:decisions -->
 
 ## Built on

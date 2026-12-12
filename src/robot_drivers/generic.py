@@ -53,6 +53,7 @@ from robot_drivers import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
 from robot_drivers.camera import CAMERA_FRAMES
 from robot_drivers.foc import model_slot
+from robot_drivers.driver_type import UtilityCalls
 from robot_drivers.servo import ServoSettings
 from robot_models.interfaces.signatures import InnerModel
 
@@ -266,7 +267,7 @@ def _period_of(model: InnerModel, period_s: float | None) -> tuple[float, int]:
 # ---------------------------------------------------------------------------------------------- the servo
 
 
-class GenericFOCDriver(_TakesMappings, ActuatorBase):
+class GenericFOCDriver(UtilityCalls, _TakesMappings, ActuatorBase):
     """A FOC driver (`robot_drivers.foc.FocDriver`, docs/peps/0004) with a textbook firmware: SERVO on the outside, the
     model slot underneath, pushed through effort commands. One possible implementation of the type; driver_moteus'
     `MoteusServoPart` is another, over the same slot.
@@ -372,7 +373,7 @@ def develop_rgb8(color: np.ndarray) -> np.ndarray:
     return np.round(np.clip(np.asarray(color, dtype=float), 0.0, 1.0) * 255).astype(np.uint8)
 
 
-class GenericCamera(_TakesMappings, PartBase):
+class GenericCamera(UtilityCalls, _TakesMappings, PartBase):
     """CAMERA_RGB / CAMERA_RGBD on the outside, CAMERA_MODEL underneath: each `read()` commands one frame from `model`
     at the live exposure and gain (and `pose`, None = the scene's own camera), and develops it. `model` is anything
     with the `camera_model` signature (docs/peps/0013): a part (`camera_model_part`), a stepped callable

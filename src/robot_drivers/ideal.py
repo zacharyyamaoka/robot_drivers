@@ -1,25 +1,30 @@
-"""The M0 (ideal) implementation of every part outside: pure numpy, no device, no simulator.
+"""The stock generic driver of every part type: pure numpy, no device, no simulator, passes every test.
 
-    from robot_drivers import IdealCamera, IdealServo
-    servo = IdealServo("hinge")               # rate-limited perfect tracking
-    camera = IdealCamera("front", "rgbd")     # a deterministic test pattern and a flat depth plane
+    from robot_drivers import GenericRgbdCameraDriver, GenericServoDriver
+    servo = GenericServoDriver("hinge")            # rate-limited perfect tracking
+    camera = GenericRgbdCameraDriver("front")      # a deterministic test pattern and a flat depth plane
 
 What they are for: the reference every conformance row is read against, a stand-in part for a wrapper (a like_keras
-component lane) or a skill test, and proof that each contract can be met in a few dozen lines. They are each type's
-ladder rung M0 (ideal) with time added: an actuator advances one `period_s` per `command()`, a sensor per `read()`.
-`IdealServo` and `IdealCamera` are the generic driver (interfaces/generic.py, docs/peps/0012) over their M0 models:
-the stock firmware behind the outside, pushing on the model through the inner contract (JOINT_MODEL, CAMERA_MODEL).
+component lane) or a skill test, and proof that each protocol can be met in a few dozen lines. By default each runs its
+type's ladder rung M0 (ideal) with time added: an actuator advances one `period_s` per `command()`, a sensor per
+`read()`. `GenericServoDriver` and the cameras are the generic firmware (generic.py, docs/peps/0012) over their M0
+models, pushing on the model through the inner contract (JOINT_MODEL, CAMERA_MODEL); `GenericServoDriver(model=...)`
+swaps the physics for any model the FOC driver's slot takes.
+
+WHY "Generic...Driver", not "Ideal..." (docs/peps/0008, Zach 2026-12-11): "Ideal" named the physics model, not the
+driver; the physics is an argument (a rung's `parameters`, or the servo's `model=`). The `Ideal*` names still import,
+with a DeprecationWarning.
 
 Each one steps through its type's rung code (docs/peps/0009): M0 by default, a higher rung when given that rung's
 parameters (the rung's own dataclass or Model), so the twin reads exactly what the rung function computes:
 
     from robot_models import IntegratedServo
-    from robot_drivers import IdealEncoder, IdealServo
+    from robot_drivers import GenericEncoderDriver, GenericServoDriver
     from robot_models.sensors.encoder.models import NoiseLatencyParameters
-    lossy = IdealServo("hinge", rung="M2.coulomb_viscous", parameters=IntegratedServo.m2.coulomb_viscous(
+    lossy = GenericServoDriver("hinge", rung="M2.coulomb_viscous", parameters=IntegratedServo.m2.coulomb_viscous(
         output_inertia=0.01, gear_ratio=1.0, coulomb_friction=0.1, viscous_friction=0.03))
-    noisy = IdealEncoder("shaft", parameters=NoiseLatencyParameters(counts_per_rev=4096, noise_sigma=0.002,
-                                                                    latency=0.003), seed=7)
+    noisy = GenericEncoderDriver("shaft", parameters=NoiseLatencyParameters(counts_per_rev=4096, noise_sigma=0.002,
+                                                                            latency=0.003), seed=7)
 
 `rung` is optional when `parameters` are given (they name their rung); a rung above M0 without its parameters, or a
 rung that disagrees with them, raises ValueError.
@@ -65,6 +70,8 @@ from robot_drivers.computer_parts import (
 )
 from robot_drivers.conveyor import ConveyorSettings
 from robot_drivers.encoder import EncoderSettings
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import UtilityCalls
 from robot_drivers.generic import GenericCamera, GenericFOCDriver, IdealLoop
 from robot_drivers.gripper import GripperSettings
 from robot_models.interfaces.joint_model import joint_model_part
@@ -102,7 +109,7 @@ def _first(values: Any, default: float = math.nan) -> float:
     return default if values is None else float(np.asarray(values, dtype=float)[0])
 
 
-class IdealServo(GenericFOCDriver):
+class GenericServoDriver(GenericFOCDriver):
     """Perfect tracking at most `max_velocity` per period: the generic driver (interfaces/generic.py) with the ideal
     drive's loop (`IdealLoop`) over the servo ladder's joint (actuators/servo/joint_models.py) behind JOINT_MODEL. Each
     `command()` the ideal drive applies the torque that puts the rung's inertia on the rate-limited target velocity in
@@ -111,12 +118,30 @@ class IdealServo(GenericFOCDriver):
     `IntegratedServo.mN.<rung>(...)` Model) the rung's friction takes its share. Effort reads that applied torque (N.m).
     `max_effort` is kept (an ideal drive never needs it) and capped at `effort_limit`; it has no watchdog.
 
-    WHY the generic driver (Zach, 2026-12-10, docs/peps/0012): one stock driver per type, not an ideal part beside it;
-    the ideal servo is that driver's firmware at its ideal loop, over the M0 model."""
+    `model=` swaps the physics: anything the FOC driver's slot takes (`robot_drivers.foc.model_slot`: a JOINT_MODEL
+    part, a rung's `.joint_model()`, a stepped or free-running model). The ideal drive's loop needs the joint's
+    inertia, which an arbitrary model does not state, so with `model=` the firmware runs `loop` (default: the generic
+    driver's textbook `PdLoop`) at the model's own tick unless `period_s` is given; `rung` / `parameters` /
+    `initial_rad` then do not apply (the model is where the joint starts).
 
-    def __init__(self, name: str, *, initial_rad: float = 0.0, period_s: float = 0.01, max_effort: float = 4.0,
-                 max_velocity: float = 2.0, effort_limit: float = 10.0, rung: str | None = None,
-                 parameters: Any = None) -> None:
+    WHY the generic driver (Zach, 2026-12-10, docs/peps/0012): one stock driver per type, not an ideal part beside it;
+    the ideal servo is that driver's firmware at its ideal loop, over the M0 model. WHY a subclass of GenericFOCDriver
+    and not a second firmware (docs/peps/0008, the one open call of the 2026-12-11 proposal): GenericServoDriver is the
+    public stock name, GenericFOCDriver stays the FOC driver it is, and this is that driver with the ideal M0 model
+    plugged in by default."""
+
+    def __init__(self, name: str, *, model: Any = None, initial_rad: float = 0.0, period_s: float | None = None,
+                 max_effort: float = 4.0, max_velocity: float = 2.0, effort_limit: float = 10.0, rung: str | None = None,
+                 parameters: Any = None, loop: Any = None) -> None:
+        if model is not None:
+            if rung is not None or parameters is not None or initial_rad != 0.0:
+                raise ValueError(f"{name}: model= is the physics; rung, parameters and initial_rad describe the default "
+                                 "ideal model and cannot be given with it")
+            self.rung, self.parameters, self.joint, self._q0 = None, None, None, None
+            super().__init__(name, model=model, period_s=period_s, loop=loop, max_effort=max_effort,
+                             max_velocity=max_velocity, watchdog_timeout=None, effort_limit=effort_limit)
+            return
+        period_s = 0.01 if period_s is None else period_s
         named = getattr(parameters, "key", None) if parameters is not None else None
         self.rung = _rung_of(name, rung, parameters, named if named in STEPPABLE else None, "M0.ideal")
         if parameters is None:
@@ -131,7 +156,8 @@ class IdealServo(GenericFOCDriver):
         # WHY the M0 inverse dynamics and no friction feed-forward: the ideal drive knows only the inertia, so a higher
         # rung's friction shows in the motion instead of being cancelled (the rung is what differs, not the drive).
         super().__init__(name, model=joint_model_part(joint_model, name=name, period_s=period_s), period_s=period_s,
-                         loop=IdealLoop(self.joint.inertia_kg_m2), max_effort=max_effort, max_velocity=max_velocity,
+                         loop=loop if loop is not None else IdealLoop(self.joint.inertia_kg_m2),
+                         max_effort=max_effort, max_velocity=max_velocity,
                          watchdog_timeout=None, effort_limit=effort_limit)
 
 
@@ -139,7 +165,7 @@ _CAMERA_RUNGS = {_camera_rungs.PinholeParameters: "M0.pinhole", _camera_rungs.Di
                  _camera_rungs.ExposureLatencyParameters: "M2.exposure_latency"}
 
 
-class IdealCamera(GenericCamera):
+class GenericCameraDriver(GenericCamera):
     """A pinhole camera of any `kind` ("rgb", "rgbd", "hyperspectral") looking at a fixed test pattern: brightness scales
     with exposure_time x 10^(gain/20); depth is a flat plane at `depth_m`; a hyperspectral cube has `bands` bands.
 
@@ -209,6 +235,27 @@ class IdealCamera(GenericCamera):
         return {"kind": self.kind, "stamp": float(frame.header.stamp), "width": self.width, "height": self.height}
 
 
+class GenericRgbCameraDriver(GenericCameraDriver):
+    """The stock `RgbCameraDriver`: `GenericCameraDriver` of kind "rgb" (the same keywords)."""
+
+    def __init__(self, name: str, **options: Any) -> None:
+        super().__init__(name, "rgb", **options)
+
+
+class GenericRgbdCameraDriver(GenericCameraDriver):
+    """The stock `RgbdCameraDriver`: `GenericCameraDriver` of kind "rgbd" (the same keywords)."""
+
+    def __init__(self, name: str, **options: Any) -> None:
+        super().__init__(name, "rgbd", **options)
+
+
+class GenericHyperspectralCameraDriver(GenericCameraDriver):
+    """The stock `HyperspectralCameraDriver`: `GenericCameraDriver` of kind "hyperspectral" (the same keywords)."""
+
+    def __init__(self, name: str, **options: Any) -> None:
+        super().__init__(name, "hyperspectral", **options)
+
+
 def _optical_pose(extrinsics: Any) -> Pose | None:
     """A rung's ((x, y, z), (roll, pitch, yaw)) as the optical frame's pose in the card's world; None at the home pose.
 
@@ -227,7 +274,7 @@ _GRIPPER_RUNGS = {_gripper_rungs.TcpParameters: "M0.tcp", _gripper_rungs.WidthMa
                   _gripper_rungs.ContactParameters: "M2.contact"}
 
 
-class IdealGripper(ActuatorBase):
+class GenericGripperDriver(UtilityCalls, ActuatorBase):
     """Parallel jaws from `open_width` (m) shut to 0 at `speed`; an item of `item_width` stops them there and the grip
     force is then the smaller of the command's and the setting's max_effort (N).
 
@@ -301,7 +348,7 @@ class IdealGripper(ActuatorBase):
 _CONVEYOR_RUNGS = {_conveyor_rungs.IdealConveyor: "M0.ideal", _conveyor_rungs.CoulombViscousConveyor: "M2.coulomb_viscous"}
 
 
-class IdealConveyor(ActuatorBase):
+class GenericConveyorDriver(UtilityCalls, ActuatorBase):
     """A belt whose speed follows the command at `acceleration`, never above `max_speed` (m/s); travel integrates.
 
     Stepped through the conveyor ladder (conveyors/conveyor/models.py `step_conveyor`): each `command()` the ideal drive
@@ -366,7 +413,7 @@ _ENCODER_RUNGS = {_encoder_rungs.QuantiserParameters: "M0.quantiser", _encoder_r
                   _encoder_rungs.EccentricityParameters: "M2.eccentricity"}
 
 
-class IdealEncoder(PartBase):
+class GenericEncoderDriver(UtilityCalls, PartBase):
     """A shaft at `angle_rad` (a constant, or a function of time s), quantised to `counts_per_rev`; the reading is the
     quantised angle minus zero_offset, its velocity a first-order low-pass at filter_bandwidth.
 
@@ -433,7 +480,7 @@ class IdealEncoder(PartBase):
 GIB = 2**30
 
 
-class _IdealReader(PartBase):
+class _IdealReader(UtilityCalls, PartBase):
     """What every ideal computer part shares: the reader's `sample_period` (up to `max_sample_period`, s), a read count and
     a clock that advances one period per `read()`. No psutil, no sysfs."""
 
@@ -466,10 +513,10 @@ class _IdealReader(PartBase):
         self._live = dict(self._stored)
 
 
-class IdealComputer(_IdealReader):
+class GenericComputeDriver(_IdealReader):
     """A made-up machine: its host name, board, uptime (from 1 h), a fixed load average, a synced clock and one
     filesystem. The reference the COMPUTE conformance rows are read against and a stand-in for viewer and recorder tests;
-    its parts are `IdealCpu`, `IdealMemory`, `IdealGpu`, `IdealFan`, `IdealDisk`, `IdealNetworkInterface`."""
+    its parts are `GenericCpuDriver`, `GenericMemoryDriver`, `GenericGpuDriver`, `GenericFanDriver`, `GenericDiskDriver`, `GenericNetworkInterfaceDriver`."""
 
     settings_type = ComputerSettings
 
@@ -481,7 +528,7 @@ class IdealComputer(_IdealReader):
                              filesystem_used=np.array([400.0 * GIB]), filesystem_free=np.array([600.0 * GIB]), header=header)
 
 
-class IdealCpu(_IdealReader):
+class GenericCpuDriver(_IdealReader):
     """A made-up processor with `cores` logical cores, each loaded by a slow wave (one step per `read()`)."""
 
     settings_type = CpuSettings
@@ -497,7 +544,7 @@ class IdealCpu(_IdealReader):
                         logical_cores=self.cores, physical_cores=max(1, self.cores // 2), header=header)
 
 
-class IdealMemory(_IdealReader):
+class GenericMemoryDriver(_IdealReader):
     """A made-up 64 GiB of RAM, 24 GiB of it used, and 8 GiB of swap."""
 
     settings_type = MemorySettings
@@ -510,7 +557,7 @@ class IdealMemory(_IdealReader):
         return MemoryState(total=64 * GIB, available=40 * GIB, used=24 * GIB, swap_total=8 * GIB, swap_used=0, header=header)
 
 
-class IdealGpu(_IdealReader):
+class GenericGpuDriver(_IdealReader):
     """A made-up 16 GiB graphics card at 10 % load."""
 
     settings_type = GpuSettings
@@ -525,7 +572,7 @@ class IdealGpu(_IdealReader):
                         clock=2.6e9, memory_clock=11.2e9, header=header)
 
 
-class IdealFan(_IdealReader):
+class GenericFanDriver(_IdealReader):
     """A made-up fan at `rpm` and 40 % drive, its alarm clear."""
 
     settings_type = FanSettings
@@ -539,7 +586,7 @@ class IdealFan(_IdealReader):
         return FanState(name=self.name, rpm=self.rpm, duty=40.0, alarm=False, header=header)
 
 
-class IdealDisk(_IdealReader):
+class GenericDiskDriver(_IdealReader):
     """A made-up 1 TB drive holding "/". WHY None rates on the first read: a rate needs two samples (the contract's rule)."""
 
     settings_type = DiskSettings
@@ -553,7 +600,7 @@ class IdealDisk(_IdealReader):
                          read_rate=None if first else 1e6, write_rate=None if first else 2e6, mountpoints=("/",), header=header)
 
 
-class IdealNetworkInterface(_IdealReader):
+class GenericNetworkInterfaceDriver(_IdealReader):
     """A made-up 1 Gbit/s interface, up."""
 
     settings_type = NetworkInterfaceSettings
@@ -567,7 +614,7 @@ class IdealNetworkInterface(_IdealReader):
                                      send_rate=None if first else 5e4, header=header)
 
 
-class IdealSwitch(ActuatorBase):
+class GenericSwitchDriver(UtilityCalls, ActuatorBase):
     """A relay-switched load (kind "light"; docs/peps/0003) on robot_models' standard switch model (`SteppedSwitch`):
     on and off as commanded, read back, and its dead-man watchdog. No protocol, no device.
 
@@ -626,8 +673,21 @@ class IdealSwitch(ActuatorBase):
         return {"flashed_s": ticks * self.period_s, "on": self._state.on}
 
 
+RENAMED: dict[str, str] = {
+    "IdealServo": "GenericServoDriver", "IdealCamera": "GenericCameraDriver", "IdealGripper": "GenericGripperDriver",
+    "IdealConveyor": "GenericConveyorDriver", "IdealEncoder": "GenericEncoderDriver",
+    "IdealComputer": "GenericComputeDriver", "IdealCpu": "GenericCpuDriver", "IdealMemory": "GenericMemoryDriver",
+    "IdealGpu": "GenericGpuDriver", "IdealFan": "GenericFanDriver", "IdealDisk": "GenericDiskDriver",
+    "IdealNetworkInterface": "GenericNetworkInterfaceDriver", "IdealSwitch": "GenericSwitchDriver",
+}
+"""Old Ideal* name -> its stock generic driver (docs/peps/0008); the old names import with a DeprecationWarning."""
+
+__getattr__ = renamed(__name__, RENAMED, globals())
+
 __all__ = [
-    "IdealCamera", "IdealComputer", "IdealConveyor", "IdealCpu", "IdealDisk", "IdealEncoder", "IdealFan", "IdealGpu", "IdealGripper",
-    "IdealMemory", "IdealNetworkInterface", "IdealServo", "IdealSwitch",
+    "GenericCameraDriver", "GenericComputeDriver", "GenericConveyorDriver", "GenericCpuDriver", "GenericDiskDriver",
+    "GenericEncoderDriver", "GenericFanDriver", "GenericGpuDriver", "GenericGripperDriver", "GenericHyperspectralCameraDriver",
+    "GenericMemoryDriver", "GenericNetworkInterfaceDriver", "GenericRgbCameraDriver", "GenericRgbdCameraDriver",
+    "GenericServoDriver", "GenericSwitchDriver", "RENAMED",
 ]
 

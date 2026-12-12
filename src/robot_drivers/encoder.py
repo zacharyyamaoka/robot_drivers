@@ -1,7 +1,7 @@
 """The encoder's outside: a shaft angle out (`JointState`, rad), settings in, no command.
 
-    from robot_drivers import EncoderSettings, IdealEncoder
-    encoder = IdealEncoder("shaft")
+    from robot_drivers import EncoderSettings, GenericEncoderDriver
+    encoder = GenericEncoderDriver("shaft")
     encoder.read()                                       # JointState named ("shaft",)
     encoder.configure(EncoderSettings(zero_offset=0.1))  # the reading is the shaft angle minus zero_offset
 
@@ -17,7 +17,9 @@ from typing import Protocol, runtime_checkable
 
 from robot_msgs.sensor import JointState
 
-from robot_models.interfaces.core import Contract, Part, Utility, finite_or_none
+from robot_models.interfaces.core import Part, UtilityResult, finite_or_none
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,19 +36,29 @@ class EncoderSettings:
                            finite_or_none("EncoderSettings", "filter_bandwidth", self.filter_bandwidth, positive=True))
 
 
+@driver_type("encoder")
 @runtime_checkable
-class Encoder(Part, Protocol):
+class EncoderDriver(Part, Protocol):
+    """Anything that reads a shaft angle (`JointState`, rad); settings in, no command, no identify."""
+
     def read(self) -> JointState: ...
 
     def settings(self) -> EncoderSettings: ...
 
     def configure(self, changes: EncoderSettings) -> EncoderSettings: ...
 
+    @utility(title="Check communication", effect="query", summary="read the angle once and report how fast it answered")
+    def check_comms(self) -> UtilityResult: ...
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "read the angle once and report how fast it answered", "query")
-RESET = Utility("reset", "Reset…", "restart it: live settings return to the stored ones", "interrupts")
-UTILITIES = (CHECK_COMMS, RESET)
+    @utility(title="Reset…", effect="interrupts", summary="restart it: live settings return to the stored ones")
+    def reset(self) -> UtilityResult: ...
 
-ENCODER = Contract("encoder", Encoder, EncoderSettings, JointState, None, ("check_comms", "reset"))
 
-__all__ = ["ENCODER", "Encoder", "EncoderSettings", "UTILITIES"]
+UTILITIES = utilities_of(EncoderDriver)
+CHECK_COMMS, RESET = UTILITIES
+
+ENCODER = EncoderDriver.__contract__
+
+__getattr__ = renamed(__name__, {"Encoder": "EncoderDriver"}, globals())
+
+__all__ = ["ENCODER", "EncoderDriver", "EncoderSettings", "UTILITIES"]

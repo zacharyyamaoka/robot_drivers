@@ -1,8 +1,8 @@
 """A computer's own parts, each a part type of its own: CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, read-only.
 
     from robot_drivers.computer_parts import GPU
-    from robot_drivers.ideal import IdealGpu
-    gpu = IdealGpu("NVIDIA GeForce RTX 4080 SUPER")
+    from robot_drivers.ideal import GenericGpuDriver
+    gpu = GenericGpuDriver("NVIDIA GeForce RTX 4080 SUPER")
     state = gpu.read()                          # GpuState: load, memory, temperature, power, fans, clocks
     state.temperature                           # degC
     GPU.page                                    # the page every GPU is drawn with
@@ -31,8 +31,10 @@ import numpy as np
 from robot_msgs import Msg
 from robot_msgs.std import Header
 
-from robot_drivers.compute import UTILITIES, ReaderSettings, _array, _numbers, _set, _texts
+from robot_drivers.compute import UTILITIES, ReaderSettings, ReaderUtilities, _array, _numbers, _set, _texts
 from robot_models.interfaces.core import Contract, Part
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type
 from robot_drivers.pages import (
     CPU_PAGE,
     DISK_PAGE,
@@ -43,7 +45,6 @@ from robot_drivers.pages import (
 )
 
 Array = np.ndarray
-_UTILITY_NAMES = tuple(utility.name for utility in UTILITIES)
 
 
 def _header(msg: object) -> None:
@@ -243,52 +244,89 @@ class NetworkInterfaceSettings(ReaderSettings):
 # ---------------------------------------------------------------------------------------------------- the protocols
 
 
+# WHY settings() and configure() typed on each (proposal B, 2026-12-11): the old CpuPart, ... declared only read(), so
+# their settings type lived only in the hand-written Contract; typed here, the Contract is derived from the protocol.
+
+
+@driver_type("cpu", page=CPU_PAGE)
 @runtime_checkable
-class CpuPart(Part, Protocol):
+class CpuDriver(ReaderUtilities, Protocol):
     def read(self) -> CpuState: ...
 
+    def settings(self) -> CpuSettings: ...
 
+    def configure(self, changes: CpuSettings) -> CpuSettings: ...
+
+
+@driver_type("memory", page=MEMORY_PAGE)
 @runtime_checkable
-class MemoryPart(Part, Protocol):
+class MemoryDriver(ReaderUtilities, Protocol):
     def read(self) -> MemoryState: ...
 
+    def settings(self) -> MemorySettings: ...
 
+    def configure(self, changes: MemorySettings) -> MemorySettings: ...
+
+
+@driver_type("gpu", page=GPU_PAGE)
 @runtime_checkable
-class GpuPart(Part, Protocol):
+class GpuDriver(ReaderUtilities, Protocol):
     def read(self) -> GpuState: ...
 
+    def settings(self) -> GpuSettings: ...
 
+    def configure(self, changes: GpuSettings) -> GpuSettings: ...
+
+
+@driver_type("fan", page=FAN_PAGE)
 @runtime_checkable
-class FanPart(Part, Protocol):
+class FanDriver(ReaderUtilities, Protocol):
     def read(self) -> FanState: ...
 
+    def settings(self) -> FanSettings: ...
 
+    def configure(self, changes: FanSettings) -> FanSettings: ...
+
+
+@driver_type("disk", page=DISK_PAGE)
 @runtime_checkable
-class DiskPart(Part, Protocol):
+class DiskDriver(ReaderUtilities, Protocol):
     def read(self) -> DiskState: ...
 
+    def settings(self) -> DiskSettings: ...
 
+    def configure(self, changes: DiskSettings) -> DiskSettings: ...
+
+
+@driver_type("network_interface", page=NETWORK_INTERFACE_PAGE)
 @runtime_checkable
-class NetworkInterfacePart(Part, Protocol):
+class NetworkInterfaceDriver(ReaderUtilities, Protocol):
     def read(self) -> NetworkInterfaceState: ...
+
+    def settings(self) -> NetworkInterfaceSettings: ...
+
+    def configure(self, changes: NetworkInterfaceSettings) -> NetworkInterfaceSettings: ...
 
 
 # ---------------------------------------------------------------------------------------------------- the contracts
 
-CPU = Contract("cpu", CpuPart, CpuSettings, CpuState, None, _UTILITY_NAMES, page=CPU_PAGE)
-MEMORY = Contract("memory", MemoryPart, MemorySettings, MemoryState, None, _UTILITY_NAMES, page=MEMORY_PAGE)
-GPU = Contract("gpu", GpuPart, GpuSettings, GpuState, None, _UTILITY_NAMES, page=GPU_PAGE)
-FAN = Contract("fan", FanPart, FanSettings, FanState, None, _UTILITY_NAMES, page=FAN_PAGE)
-DISK = Contract("disk", DiskPart, DiskSettings, DiskState, None, _UTILITY_NAMES, page=DISK_PAGE)
-NETWORK_INTERFACE = Contract("network_interface", NetworkInterfacePart, NetworkInterfaceSettings, NetworkInterfaceState, None,
-                             _UTILITY_NAMES, page=NETWORK_INTERFACE_PAGE)
+CPU = CpuDriver.__contract__
+MEMORY = MemoryDriver.__contract__
+GPU = GpuDriver.__contract__
+FAN = FanDriver.__contract__
+DISK = DiskDriver.__contract__
+NETWORK_INTERFACE = NetworkInterfaceDriver.__contract__
 
 COMPUTER_PARTS: dict[str, Contract] = {c.key: c for c in (CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE)}
 """Every computer-part contract by key: ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``, ``network_interface``."""
 
+__getattr__ = renamed(__name__, {"CpuPart": "CpuDriver", "MemoryPart": "MemoryDriver", "GpuPart": "GpuDriver",
+                                 "FanPart": "FanDriver", "DiskPart": "DiskDriver",
+                                 "NetworkInterfacePart": "NetworkInterfaceDriver"}, globals())
+
 __all__ = [
-    "COMPUTER_PARTS", "CPU", "CpuPart", "CpuSettings", "CpuState", "DISK", "DiskPart", "DiskSettings", "DiskState", "FAN",
-    "FanPart", "FanSettings", "FanState", "GPU", "GpuPart", "GpuSettings", "GpuState", "MEMORY", "MemoryPart", "MemorySettings",
-    "MemoryState", "NETWORK_INTERFACE", "NetworkInterfacePart", "NetworkInterfaceSettings", "NetworkInterfaceState",
-    "ReaderSettings", "UTILITIES",
+    "COMPUTER_PARTS", "CPU", "CpuDriver", "CpuSettings", "CpuState", "DISK", "DiskDriver", "DiskSettings", "DiskState",
+    "FAN", "FanDriver", "FanSettings", "FanState", "GPU", "GpuDriver", "GpuSettings", "GpuState", "MEMORY",
+    "MemoryDriver", "MemorySettings", "MemoryState", "NETWORK_INTERFACE", "NetworkInterfaceDriver",
+    "NetworkInterfaceSettings", "NetworkInterfaceState", "ReaderSettings", "UTILITIES",
 ]

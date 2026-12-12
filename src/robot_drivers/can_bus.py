@@ -1,8 +1,8 @@
 """The CAN bus's outside: a CAN / CAN-FD adapter's bus (an mjbots fdcanusb, a pi3hat bus) read like every other part.
 
-    from robot_drivers.can_bus import IdealCanBus
+    from robot_drivers.can_bus import GenericCanBusDriver
     from robot_msgs.control import CanBusSettings
-    bus = IdealCanBus("can0")
+    bus = GenericCanBusDriver("can0")
     status = bus.read()                                  # CanBusStatus: state, frame/error counts, bitrates, adapter
     status.state                                         # "active" / "warning" / "passive" / "bus_off"
     bus.configure(CanBusSettings(nominal_bitrate=5e5))   # the settings as they read back
@@ -32,7 +32,9 @@ from robot_msgs.control import CAN_BUS_STATES, CanBusSettings, CanBusStatus, Dev
 from robot_msgs.std import Header
 
 from robot_models.interfaces.base import PartBase
-from robot_models.interfaces.core import Contract, Part, Utility
+from robot_models.interfaces.core import Part, UtilityResult
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import UtilityCalls, driver_type, utilities_of, utility
 from robot_drivers.pages import CAN_BUS_PAGE
 
 # ISO 11898-1 fault confinement thresholds on the transmit / receive error counters (TEC / REC).
@@ -53,31 +55,42 @@ def bus_state(tx_error_count: int, rx_error_count: int) -> str:
     return "active"
 
 
+@driver_type("can_bus", page=CAN_BUS_PAGE)
 @runtime_checkable
-class CanBus(Part, Protocol):
+class CanBusDriver(Part, Protocol):
+    """Anything that reports a CAN / CAN-FD adapter's bus: `CanBusStatus` out, `CanBusSettings`, no command."""
+
     def read(self) -> CanBusStatus: ...
 
     def settings(self) -> CanBusSettings: ...
 
     def configure(self, changes: CanBusSettings) -> CanBusSettings: ...
 
+    @utility(title="Check communication", effect="query",
+             summary="ask the adapter for its bus status once and report how fast it answered")
+    def check_comms(self) -> UtilityResult: ...
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "ask the adapter for its bus status once and report how fast "
-                      "it answered", "query")
-RESET = Utility("reset", "Reset…", "restart the adapter's CAN controller: bus settings return to the stored ones, the error "
-                "counters clear and a bus-off controller rejoins the bus; frames in flight are lost", "interrupts")
-IDENTIFY = Utility("identify", "Identify (address)", "report which adapter this is (its device address: serial number, "
-                   "USB port) without sending anything on the bus", "query")
-UTILITIES = (CHECK_COMMS, RESET, IDENTIFY)
+    @utility(title="Reset…", effect="interrupts",
+             summary="restart the adapter's CAN controller: bus settings return to the stored ones, the error counters "
+                     "clear and a bus-off controller rejoins the bus; frames in flight are lost")
+    def reset(self) -> UtilityResult: ...
 
-CAN_BUS = Contract("can_bus", CanBus, CanBusSettings, CanBusStatus, None, ("check_comms", "reset", "identify"),
-                   page=CAN_BUS_PAGE)
+    @utility(title="Identify (address)", effect="query",
+             summary="report which adapter this is (its device address: serial number, USB port) without sending "
+                     "anything on the bus")
+    def identify(self) -> UtilityResult: ...
+
+
+UTILITIES = utilities_of(CanBusDriver)
+CHECK_COMMS, RESET, IDENTIFY = UTILITIES
+
+CAN_BUS = CanBusDriver.__contract__
 
 # ---------------------------------------------------------------------------------------------------- the M0 bus
 # WHY here and not in ideal.py: the M0 lives beside its contract, so the contract lands as one self-contained module.
 
 
-class IdealCanBus(PartBase):
+class GenericCanBusDriver(UtilityCalls, PartBase):
     """A made-up CAN-FD bus at 1 Mbit/s arbitration and 5 Mbit/s data, `frame_rate_hz` frames each way. Each `read()`
     advances one `period_s`: the frame counts grow, the transmit error counter grows by `tx_errors_per_read` (0: a
     healthy bus), and the state follows the counters (`bus_state`). `reset` restarts the controller: stored
@@ -136,7 +149,9 @@ class IdealCanBus(PartBase):
         return {"adapter": address_key(self.adapter) if self.adapter is not None else "", "name": self.name}
 
 
+__getattr__ = renamed(__name__, {"CanBus": "CanBusDriver", "IdealCanBus": "GenericCanBusDriver"}, globals())
+
 __all__ = [
-    "BUS_OFF_COUNT", "CAN_BUS", "CAN_BUS_STATES", "CanBus", "CanBusSettings", "CanBusStatus", "IdealCanBus", "PASSIVE_COUNT", "UTILITIES",
-    "WARNING_COUNT", "bus_state",
+    "BUS_OFF_COUNT", "CAN_BUS", "CAN_BUS_STATES", "CanBusDriver", "CanBusSettings", "CanBusStatus", "GenericCanBusDriver",
+    "PASSIVE_COUNT", "UTILITIES", "WARNING_COUNT", "bus_state",
 ]

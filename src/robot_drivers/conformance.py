@@ -1,9 +1,9 @@
 """The conformance suite: what any implementation of a part type must pass, the same checks for every maker and backend.
 
-    from robot_drivers import IdealServo, SERVO
+    from robot_drivers import GenericServoDriver, SERVO
     from robot_drivers.conformance import Case, run_case
 
-    case = Case("ideal servo", SERVO, make=lambda: IdealServo("hinge"))
+    case = Case("ideal servo", SERVO, make=lambda: GenericServoDriver("hinge"))
     for outcome in run_case(case):
         print(outcome.check, outcome.result, outcome.detail)
 

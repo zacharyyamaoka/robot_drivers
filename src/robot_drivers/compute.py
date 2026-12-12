@@ -3,8 +3,8 @@ read-only. Its processor, memory, GPUs, fans, drives and network interfaces are 
 contract and page (`interfaces.computer_parts`).
 
     from robot_drivers.compute import COMPUTE, ComputerSettings
-    from robot_drivers.ideal import IdealComputer
-    computer = IdealComputer("bam-desktop")
+    from robot_drivers.ideal import GenericComputeDriver
+    computer = GenericComputeDriver("bam-desktop")
     state = computer.read()                     # ComputerState: name, board, uptime, load_average, clock, filesystems
     state.load_average                          # the 1, 5 and 15 min averages
     computer.configure(ComputerSettings(sample_period=0.5))
@@ -43,7 +43,9 @@ import numpy as np
 from robot_msgs import Msg
 from robot_msgs.std import Header
 
-from robot_models.interfaces.core import Contract, Part, Utility, finite_or_none
+from robot_models.interfaces.core import Part, UtilityResult, finite_or_none
+from robot_drivers._renames import renamed
+from robot_drivers.driver_type import driver_type, utilities_of, utility
 from robot_drivers.pages import COMPUTE_PAGE
 
 Array = np.ndarray
@@ -180,7 +182,23 @@ class ComputerSettings(ReaderSettings):
 
 
 @runtime_checkable
-class Computer(Part, Protocol):
+class ReaderUtilities(Part, Protocol):
+    """The two utilities every read-only computer part shares (the computer and its CPU, memory, GPU, ...): the
+    reader's, never the hardware's. Not a driver type of its own; each part type's protocol extends it."""
+
+    @utility(title="Check communication", effect="query", summary="read the part once and report how fast it answered")
+    def check_comms(self) -> UtilityResult: ...
+
+    @utility(title="Reset…", effect="interrupts",
+             summary="restart the reader: its settings return to the stored ones (the hardware is not restarted)")
+    def reset(self) -> UtilityResult: ...
+
+
+@driver_type("compute", page=COMPUTE_PAGE)
+@runtime_checkable
+class ComputeDriver(ReaderUtilities, Protocol):
+    """Anything that reads a host computer's own state (`ComputerState`), read-only."""
+
     def read(self) -> ComputerState: ...
 
     def settings(self) -> ComputerSettings: ...
@@ -188,11 +206,12 @@ class Computer(Part, Protocol):
     def configure(self, changes: ComputerSettings) -> ComputerSettings: ...
 
 
-CHECK_COMMS = Utility("check_comms", "Check communication", "read the part once and report how fast it answered", "query")
-RESET = Utility("reset", "Reset…", "restart the reader: its settings return to the stored ones (the hardware is not "
-                "restarted)", "interrupts")
-UTILITIES = (CHECK_COMMS, RESET)
+UTILITIES = utilities_of(ReaderUtilities)
+CHECK_COMMS, RESET = UTILITIES
 
-COMPUTE = Contract("compute", Computer, ComputerSettings, ComputerState, None, ("check_comms", "reset"), page=COMPUTE_PAGE)
+COMPUTE = ComputeDriver.__contract__
 
-__all__ = ["COMPUTE", "ClockState", "Computer", "ComputerSettings", "ComputerState", "ReaderSettings", "UTILITIES"]
+__getattr__ = renamed(__name__, {"Computer": "ComputeDriver"}, globals())
+
+__all__ = ["COMPUTE", "ClockState", "ComputeDriver", "ComputerSettings", "ComputerState", "ReaderSettings",
+           "ReaderUtilities", "UTILITIES"]
