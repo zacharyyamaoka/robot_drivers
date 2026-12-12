@@ -1,7 +1,7 @@
 # System
 
 The chain from a physics model to a component on the robot's ports, and where this package sits in it
-([PEP 0001](../peps/0001-robot-drivers-owns-the-outside.md)).
+([PEP 0002](../peps/0002-robot-drivers-owns-the-outside.md)).
 
 <!-- --8<-- [start:diagram] -->
 ```mermaid

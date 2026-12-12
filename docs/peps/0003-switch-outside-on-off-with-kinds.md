@@ -8,7 +8,7 @@ date: 2026-12-10
 decided_by: Zach
 supersedes:
 superseded_by:
-related: ["[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/robot_models/0013-a-contract-is-a-typed-function-signature-contract|robot_models 0013]]", "[[Decisions/robot_models/0014-the-outside-moved-to-robot-drivers|robot_models 0014]]"]
+related: ["[[0002-robot-drivers-owns-the-outside]]", "[[Decisions/robot_models/0013-a-contract-is-a-typed-function-signature-contract|robot_models 0013]]", "[[Decisions/robot_models/0014-the-outside-moved-to-robot-drivers|robot_models 0014]]"]
 tags: [decision]
 ---
 
@@ -55,7 +55,7 @@ and off".
    deployment runs and go dark when it dies (the re-send stops, the board's watchdog fires). Switching off on retract
    was the alternative: safer for halogens, worse for an always-on work light, and not needed once the watchdog is set.
 
-The inside: every twin runs on robot_models' standard switch model (robot_models 0.11, PEP 0001's rule): the typed
+The inside: every twin runs on robot_models' standard switch model (robot_models 0.11, PEP 0002's rule): the typed
 signature `signatures.switch_model(command | None, /, *, dt_s, switching) -> SwitchState` (robot_models PEP 0013 style,
 inner contract `SWITCH_MODEL` in `INNER_CONTRACTS`), stepped by `SteppedSwitch`, with the watchdog in the model: any
 command is the keep-alive; `watchdog_timeout` with no command switches it off; 0 never times out. `IdealSwitch`

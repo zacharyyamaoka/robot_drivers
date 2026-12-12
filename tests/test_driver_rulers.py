@@ -62,7 +62,7 @@ GOOD_SERVO = """
     from robot_drivers.driver_spec import DriverSpec
     from robot_drivers.generic_spec import rigid_hinge
 
-    # WHY inner (Zach, 2026-12-10; robot_drivers docs/peps/0001): a good twin declares the standard model it runs on.
+    # WHY inner (Zach, 2026-12-10; robot_drivers docs/peps/0002): a good twin declares the standard model it runs on.
     class TestIdealServoRulers(DriverRulers):
         spec = DriverSpec(name="ideal servo", contract=SERVO, parts={{"twin": lambda: IdealServo("hinge")}},
                           replay_bundle=Path({bundle!r}), inner=rigid_hinge)
@@ -172,7 +172,7 @@ def test_an_inner_model_that_does_not_move_fails_the_inner_rulers(tmp_path):
 
 def test_a_driver_without_an_inner_seam_skips_the_inner_rulers_and_fails_the_standard_model(tmp_path):
     # WHY a fail as well since 2026-12-10 (Zach: every driver's twin runs on its type's standard robot_models model,
-    # robot_drivers docs/peps/0001): a servo with no inner seam has nothing to show its twin runs on JOINT_MODEL.
+    # robot_drivers docs/peps/0002): a servo with no inner seam has nothing to show its twin runs on JOINT_MODEL.
     outcomes = _run(tmp_path, GOOD_SERVO.format(bundle=str(tmp_path / "not-mounted")).replace(", inner=rigid_hinge", ""))
     assert outcomes["TestIdealServoRulers::test_inner_model_conformance[command]"] == "skipped"
     assert outcomes["TestIdealServoRulers::test_an_inner_model_that_ignores_commands_fails_conformance"] == "skipped"

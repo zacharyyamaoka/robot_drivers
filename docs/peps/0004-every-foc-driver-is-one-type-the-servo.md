@@ -8,7 +8,7 @@ date: 2026-12-11
 decided_by: Zach
 supersedes:
 superseded_by:
-related: ["[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/robot_models/0013-a-contract-is-a-typed-function-signature-contract|robot_models 0013]]", "[[Decisions/robot_models/0011-the-inner-seam-between-a-firmware-twin-and|robot_models 0011]]"]
+related: ["[[0002-robot-drivers-owns-the-outside]]", "[[Decisions/robot_models/0013-a-contract-is-a-typed-function-signature-contract|robot_models 0013]]", "[[Decisions/robot_models/0011-the-inner-seam-between-a-firmware-twin-and|robot_models 0011]]"]
 tags: [decision]
 ---
 

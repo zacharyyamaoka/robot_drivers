@@ -8,7 +8,7 @@ date: 2026-12-11
 decided_by: Zach
 supersedes:
 superseded_by:
-related: ["[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/io-diagnostics/0013-a-developer-view-of-the-driver-registry-and|io-diagnostics 0013]]", "[[Decisions/io-diagnostics/0014-robotdx-reads-the-driver-registry-from-robot-driver|io-diagnostics 0014]]"]
+related: ["[[0002-robot-drivers-owns-the-outside]]", "[[Decisions/io-diagnostics/0013-a-developer-view-of-the-driver-registry-and|io-diagnostics 0013]]", "[[Decisions/io-diagnostics/0014-robotdx-reads-the-driver-registry-from-robot-driver|io-diagnostics 0014]]"]
 tags: [decision]
 ---
 

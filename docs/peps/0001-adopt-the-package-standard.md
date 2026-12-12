@@ -1,6 +1,6 @@
 ---
 type: decision
-id: "0002"
+id: "0001"
 title: "robot-drivers follows the package standard (package_template)"
 package: robot-drivers
 status: accepted
@@ -12,7 +12,7 @@ related: ["[[Package Decisions — Standard (2026-12-10)]]", "[[Standard Softwar
 tags: [decision]
 ---
 
-# 0002 · robot-drivers follows the package standard (package_template)
+# 0001 · robot-drivers follows the package standard (package_template)
 
 ## Context
 

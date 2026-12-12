@@ -7,7 +7,7 @@ WHY moved (Zach, 2026-12-11): "robot component almost has like the registry of r
 system ... everything else is just really kind of like pure functional standard library. And then we only add the
 asynchronous stuff ... right at the end". So robot_drivers is plain Python (tests/test_plain_python.py) and
 robot_components is the only layer that knows like_keras; its registry (`robot_components.registry`: `component`,
-`COMPONENT_CLASS`) is the old body of this module, ported with the same dispatch (docs/peps/0001 amendment 2026-12-11).
+`COMPONENT_CLASS`) is the old body of this module, ported with the same dispatch (docs/peps/0002 amendment 2026-12-11).
 
 What stays here, and why:
 - `contract_of(driver)` -> robot_drivers' own Contract (from `CONTRACTS`): plain Python, the outside's knowledge, and

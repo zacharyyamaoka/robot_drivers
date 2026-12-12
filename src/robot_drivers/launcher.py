@@ -304,7 +304,7 @@ def part_deployment(part, part_type: str, *, hz: float = 50.0):
     `part_type` (a CONTRACTS key), alone in a Deployment, every port exposed. WHY (Zach, 2026-12-11): "Shouldn't like Keras
     just have one thing it can support all components with?". WHY the type is given, never read from the part:
     component() would otherwise call part.settings(), and a camera's opens its SDK while the owner is only being built.
-    WHY robot_components.component, lazily (PEP 0001 amendment 2026-12-11): the wrapping is robot_components' registry;
+    WHY robot_components.component, lazily (PEP 0002 amendment 2026-12-11): the wrapping is robot_components' registry;
     robot_drivers stays plain Python and imports like_keras only here, when an owner is built."""
     import like_keras as lk  # noqa: PLC0415
     from robot_components import component  # noqa: PLC0415

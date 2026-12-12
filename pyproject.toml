@@ -10,7 +10,7 @@ requires-python = ">=3.12"
 # Lift the pin when it ships a fix, or when the docs move to Zensical.
 # WHY robot-models-lib (Zach, 2026-12-10, "we use the types from robot models"): the shared contract vocabulary
 # (robot_models.interfaces.core), the inner contracts a firmware twin pushes through (JOINT_MODEL, CAMERA_MODEL) and the
-# M0 models the Ideal parts drive. robot_models never imports robot_drivers (docs/peps/0001); robot-msgs is every message.
+# M0 models the Ideal parts drive. robot_models never imports robot_drivers (docs/peps/0002); robot-msgs is every message.
 # WHY robot-msgs >= 0.37.0: the settings types are robot_msgs' *Config names (Settings -> Config, 0.37.0).
 dependencies = ["robot-models-lib>=0.11.0", "robot-msgs>=0.37.0", "numpy>=1.26"]
 

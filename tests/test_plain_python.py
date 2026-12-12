@@ -16,7 +16,7 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "robot_drivers"
 FORBIDDEN = {"like_keras", "robot_components"}
-SHIM = {"component.py"}  # WHY: the deprecated re-export of robot_components.component (docs/peps/0001 amendment)
+SHIM = {"component.py"}  # WHY: the deprecated re-export of robot_components.component (docs/peps/0002 amendment)
 
 
 def _module_level_imports(tree: ast.AST) -> set[str]:

@@ -1,6 +1,6 @@
 # Wrap a driver as a component
 
-The wrapping lives in robot_components (2026-12-11, docs/peps/0001 amendment): robot_drivers is plain Python, and
+The wrapping lives in robot_components (2026-12-11, docs/peps/0002 amendment): robot_drivers is plain Python, and
 `robot_drivers.component` is a deprecated shim over `robot_components.component`. Needs robot_components installed
 (`pip install 'robot-drivers[component]'` brings it and like_keras).
 

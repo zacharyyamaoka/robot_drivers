@@ -1,6 +1,6 @@
 ---
 type: decision
-id: "0001"
+id: "0002"
 title: "robot_drivers owns the OUTSIDE of every part (driver protocols, generic drivers, the D0-D4 rulers); robot_models keeps only the inside"
 package: robot-drivers
 status: accepted
@@ -12,7 +12,7 @@ related: ["[[Decisions/robot_models/0005-part-outsides|robot_models 0005]]", "[[
 tags: [decision]
 ---
 
-# 0001 · robot_drivers owns the OUTSIDE of every part; robot_models keeps only the inside
+# 0002 · robot_drivers owns the OUTSIDE of every part; robot_models keeps only the inside
 
 - **Status:** accepted, 2026-12-10.
 - **Ask:** Zach, 2026-12-10: "I am proposing a new robot_drivers package. we use the types from robot models... we just

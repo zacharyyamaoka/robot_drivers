@@ -8,7 +8,7 @@ date: 2026-12-11
 decided_by: Claude (Opus 5.5), on Zach's ask
 supersedes:
 superseded_by: "like_keras CONTRACT §15 A79 (lk run / start / stop / status)"
-related: ["[[0007-robotdx-may-call-robot-drivers-launch-on-a]]", "[[0001-robot-drivers-owns-the-outside]]", "[[Decisions/io-monitor/0012-robotdx-reaches-a-part-only-through-its-like|io-monitor 0012]]", "[[Decisions/io-monitor/0013-a-developer-view-of-the-driver-registry-and|io-monitor 0013]]", "[[C - Device Ownership and Attach-or-Launch (Hotplug to Owner Process)]]"]
+related: ["[[0007-robotdx-may-call-robot-drivers-launch-on-a]]", "[[0002-robot-drivers-owns-the-outside]]", "[[Decisions/io-monitor/0012-robotdx-reaches-a-part-only-through-its-like|io-monitor 0012]]", "[[Decisions/io-monitor/0013-a-developer-view-of-the-driver-registry-and|io-monitor 0013]]", "[[C - Device Ownership and Attach-or-Launch (Hotplug to Owner Process)]]"]
 tags: [decision]
 ---
 

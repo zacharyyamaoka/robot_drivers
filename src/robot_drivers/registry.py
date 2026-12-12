@@ -228,7 +228,7 @@ def rung_of(test_name: str, declaration: Declaration) -> str | None:
 
 def _command(declaration: Declaration, junit: Path) -> list[str]:
     # WHY the driver's own environment plus robot_drivers on top: the rulers judge the driver as its users run it, and
-    # the overlay is how a driver repo without robot_drivers in its lock still reaches the rulers (docs/peps/0001).
+    # the overlay is how a driver repo without robot_drivers in its lock still reaches the rulers (docs/peps/0002).
     return [*NO_DEVICE, "uv", "run", "--project", str(declaration.repo), "--frozen", "--with-editable", str(ROOT),
             "python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rs", f"--junitxml={junit}",
             declaration.rulers]

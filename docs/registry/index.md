@@ -4,7 +4,7 @@ hide: [navigation, toc]
 
 # Driver registry
 
-Every implemented driver and its rung of the D-ladder ([PEP 0001](../peps/0001-robot-drivers-owns-the-outside.md)),
+Every implemented driver and its rung of the D-ladder ([PEP 0002](../peps/0002-robot-drivers-owns-the-outside.md)),
 from the last real run of its rulers. Each driver declares itself in its own repo (`robot-driver.toml`); this page only
 aggregates and lint-checks. A rung that needs the real rig and could not run reads **skip: hardware off**, never pass.
 Regenerate: `robot-drivers status --run` (the [CLI](../how-to/registry-cli.md)); the raw ledger is

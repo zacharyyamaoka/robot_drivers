@@ -24,7 +24,7 @@ flowchart LR
 
 The key decisions, in one line each:
 
-- [PEP 0001](../peps/0001-robot-drivers-owns-the-outside.md): robot_drivers owns the outside of every part;
+- [PEP 0002](../peps/0002-robot-drivers-owns-the-outside.md): robot_drivers owns the outside of every part;
   robot_models keeps the inside (the physics).
 - [PEP 0004](../peps/0004-every-foc-driver-is-one-type-the-servo.md): every FOC driver is one type, the servo, with
   one model slot inside.
