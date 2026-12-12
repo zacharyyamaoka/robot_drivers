@@ -175,11 +175,27 @@ def _position(part: Any) -> float:
 # ---------------------------------------------------------------------------------------------------- common checks
 
 
+def _outside_calls(contract: Any) -> tuple[str, ...]:
+    """Every call the outside's protocol declares: the contract's calls plus its utility methods (reboot(), identify()).
+    WHY (2026-12-11, PEP 0008): utilities became protocol methods; listing only `contract.calls` reported "[] missing"
+    for a part that lacked one of them."""
+    members = getattr(contract.protocol, "__protocol_attrs__", ())
+    return tuple(sorted(set(contract.calls) | {name for name in members if not name.startswith("_")}))
+
+
+def _missing(part: Any, contract: Any) -> list[str]:
+    """The outside's members `part` lacks: a method must be callable, an attribute (`name`, `simulated`) present."""
+    protocol = contract.protocol
+    return [name for name in _outside_calls(contract)
+            if not (callable(getattr(part, name, None)) if callable(getattr(protocol, name, None))
+                    else hasattr(part, name))]
+
+
 def check_surface(case: Case) -> None:
     with _Opened(case) as part:
         assert isinstance(part, case.contract.protocol), (
             f"{type(part).__name__} lacks part of the {case.contract.key} outside: "
-            f"{sorted(n for n in case.contract.calls if not callable(getattr(part, n, None)))} missing")
+            f"{_missing(part, case.contract)} missing")
         assert isinstance(part.name, str) and part.name, f"name must be a non-empty str, got {part.name!r}"
         assert isinstance(part.simulated, bool), f"simulated must be a bool, got {part.simulated!r}"
         if case.contract.kind:
