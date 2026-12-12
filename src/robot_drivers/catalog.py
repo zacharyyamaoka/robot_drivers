@@ -76,13 +76,18 @@ def contract_utilities(contract: Any) -> list:
 
 
 def contract_entry(contract: Any) -> dict:
-    """One contract's catalog entry: key, part type, kind, its page as JSON (or None) and its standard utilities."""
+    """One contract's catalog entry: key, part type, kind, its page as JSON (or None), its standard utilities and the
+    optional ones a driver of the type may offer (`optional_utilities`: the common startup / open_console, then the
+    type's own; docs/research/driver-utilities-2026-12-11.md). A reader that knows only `utilities` is unaffected."""
+    from robot_drivers.driver_type import optional_utilities_of  # noqa: PLC0415
     from robot_drivers.page import Page, page_json  # noqa: PLC0415
 
     page = page_json(contract.page, contract) if isinstance(contract.page, Page) else None
     return {"key": contract.key, "part_type": contract.part_type, "kind": contract.kind, "page": page,
             "utilities": [{key: getattr(utility, key) for key in UTILITY_KEYS}
-                          for utility in contract_utilities(contract)]}
+                          for utility in contract_utilities(contract)],
+            "optional_utilities": [{key: getattr(utility, key) for key in UTILITY_KEYS}
+                                   for utility in optional_utilities_of(contract.protocol)]}
 
 
 def build() -> dict:

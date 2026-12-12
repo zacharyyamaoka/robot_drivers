@@ -57,33 +57,73 @@ class DriverTypeMeta(type(Protocol)):
 
     def __init__(cls, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        for slot in ("__protocol_attrs__", "__non_callable_proto_members__"):
-            members = getattr(cls, slot, None)
-            if isinstance(members, (set, frozenset)) and CONTRACT_ATTRIBUTE in members:
-                setattr(cls, slot, set(members) - {CONTRACT_ATTRIBUTE})
+        _not_members(cls)
 
 
-def utility(*, title: str, effect: str, summary: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+def _not_members(cls: type) -> None:
+    """Drop `__contract__` and every optional utility (`@utility(optional=True)`) from the members `isinstance` checks.
+
+    WHY optional utilities too (2026-12-11, docs/research/driver-utilities-2026-12-11.md): a type declares its extras
+    (`clear_faults`, `scan_ids`, ...) on the protocol so they read with its calls, but no driver repo implements them
+    yet; as members they would turn every existing driver into a non-driver. A driver that offers one is judged on it
+    by the conformance suite (check_utilities); one that does not is not asked."""
+    dropped = {CONTRACT_ATTRIBUTE} | {utility.name for utility in optional_utilities_of(cls, common=False)}
+    for slot in ("__protocol_attrs__", "__non_callable_proto_members__"):
+        members = getattr(cls, slot, None)
+        if isinstance(members, (set, frozenset)) and dropped & members:
+            setattr(cls, slot, set(members) - dropped)
+
+
+OPTIONAL_ATTRIBUTE = "__utility_optional__"
+
+STARTUP = Utility("startup", "Start up", "bring it up: its startup steps in order (check comms first, then what each "
+                  "type adds, e.g. clear faults); idempotent, a second run writes nothing; never moves", "changes")
+OPEN_CONSOLE = Utility("open_console", "Open console", "launch the maker's own viewer on this device (tview, "
+                       "realsense-viewer); it holds the port or stream until it is closed", "interrupts")
+COMMON_UTILITIES = (STARTUP, OPEN_CONSOLE)
+"""The optional utilities every driver type shares (docs/research/driver-utilities-2026-12-11.md §a): a driver offers
+`startup` (`robot_drivers.utilities.StandardUtilities` gives it one) and `open_console` when its maker has a viewer. A
+driver's `open_console` title names the tool: "Open console (tview)". WHY not methods on each protocol: the same two
+on sixteen protocols would be the duplication docs/peps/0008 removed; they live once, here and on the mixin."""
+
+
+def utility(*, title: str, effect: str, summary: str,
+            optional: bool = False) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Mark a protocol method as one of the type's standard utilities: its name is the method's, `effect` one of
     robot_models' SIDE_EFFECTS ("query", "changes", "moves", "interrupts"). The robot_models `Utility` is checked here,
-    when the protocol is defined (a standard name's title, a snake_case name, a summary)."""
+    when the protocol is defined (a standard name's title, a snake_case name, a summary).
+
+    `optional=True`: the type's extra (a servo's `clear_faults`, a bus's `scan_ids`): declared with its calls, run by
+    the conformance suite when a driver offers it, never a member a driver must have (`_not_members`), never in the
+    derived description's required `utilities`."""
 
     def mark(method: Callable[..., Any]) -> Callable[..., Any]:
         setattr(method, UTILITY_ATTRIBUTE, Utility(method.__name__, title, summary, effect))
+        setattr(method, OPTIONAL_ATTRIBUTE, bool(optional))
         return method
 
     return mark
 
 
-def utilities_of(protocol: type) -> tuple[Utility, ...]:
-    """The standard utilities `protocol` declares (its `@utility` methods, a base's first), in declaration order."""
+def _declared(protocol: type, optional: bool) -> tuple[Utility, ...]:
     found: dict[str, Utility] = {}
     for klass in reversed(protocol.__mro__):
         for name, member in vars(klass).items():
             marked = getattr(member, UTILITY_ATTRIBUTE, None)
-            if isinstance(marked, Utility):
+            if isinstance(marked, Utility) and getattr(member, OPTIONAL_ATTRIBUTE, False) is optional:
                 found[name] = marked
     return tuple(found.values())
+
+
+def utilities_of(protocol: type) -> tuple[Utility, ...]:
+    """The standard utilities `protocol` requires (its `@utility` methods, a base's first), in declaration order."""
+    return _declared(protocol, False)
+
+
+def optional_utilities_of(protocol: type, *, common: bool = True) -> tuple[Utility, ...]:
+    """The optional utilities `protocol` declares: the common ones (`COMMON_UTILITIES`, unless `common=False`), then its
+    own `@utility(optional=True)` methods, a base's first."""
+    return (COMMON_UTILITIES if common else ()) + _declared(protocol, True)
 
 
 def _hints(protocol: type, call: str) -> dict[str, Any]:
@@ -115,7 +155,7 @@ def contract_of_protocol(protocol: type, part_type: str, *, page: Any = None, ki
     read_type = _concrete(protocol, "read", _hints(protocol, "read").get("return"))
     settings_type = _concrete(protocol, "settings", _hints(protocol, "settings").get("return"))
     declared = utilities_of(protocol)
-    for each in declared:
+    for each in declared + optional_utilities_of(protocol, common=False):
         returns = _hints(protocol, each.name).get("return")
         if returns is not UtilityResult:
             raise TypeError(f"{protocol.__name__}.{each.name}() is a utility: it returns UtilityResult, not {returns!r}")
@@ -138,6 +178,7 @@ def driver_type(part_type: str, *, page: Any = None, kind: str = "") -> Callable
         # WHY after creation and through the metaclass (see DriverTypeMeta): never a member a driver must carry.
         if type(protocol) is not DriverTypeMeta:
             protocol.__class__ = DriverTypeMeta
+        _not_members(protocol)  # WHY here too: the decorated class itself was made before its metaclass was set
         setattr(protocol, CONTRACT_ATTRIBUTE, derived)
         return protocol
 
@@ -170,5 +211,6 @@ def describe(protocol: type) -> DriverDescription:
 contract = describe  # WHY kept: its name before the description rename; DriverTests, check() and driver repos call it
 
 
-__all__ = ["CONTRACT_ATTRIBUTE", "DriverDescription", "DriverTypeMeta", "contract", "contract_of_protocol", "describe",
-           "driver_type", "utilities_of", "utility"]
+__all__ = ["COMMON_UTILITIES", "CONTRACT_ATTRIBUTE", "OPEN_CONSOLE", "STARTUP", "DriverDescription", "DriverTypeMeta",
+           "contract", "contract_of_protocol", "describe", "driver_type", "optional_utilities_of", "utilities_of",
+           "utility"]

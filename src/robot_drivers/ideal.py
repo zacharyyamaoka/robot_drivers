@@ -51,6 +51,7 @@ from robot_drivers import encoder as _encoder
 from robot_drivers import gripper as _gripper
 from robot_drivers import switch as _switch
 from robot_models.interfaces.base import ActuatorBase, PartBase
+from robot_drivers.utilities import StandardUtilities
 from robot_drivers.camera import CAMERA_FRAMES, RgbdFrame, SpectralFrame
 from robot_models.interfaces.camera_model import camera_model_part
 from robot_drivers.compute import ClockState, ComputerConfig, ComputerState, ReaderConfig
@@ -273,7 +274,7 @@ _GRIPPER_RUNGS = {_gripper_rungs.TcpParameters: "M0.tcp", _gripper_rungs.WidthMa
                   _gripper_rungs.ContactParameters: "M2.contact"}
 
 
-class GenericGripperDriver(ActuatorBase):
+class GenericGripperDriver(StandardUtilities, ActuatorBase):
     """Parallel jaws from `open_width` (m) shut to 0 at `speed`; an item of `item_width` stops them there and the grip
     force is then the smaller of the command's and the setting's max_effort (N).
 
@@ -347,7 +348,7 @@ class GenericGripperDriver(ActuatorBase):
 _CONVEYOR_RUNGS = {_conveyor_rungs.IdealConveyor: "M0.ideal", _conveyor_rungs.CoulombViscousConveyor: "M2.coulomb_viscous"}
 
 
-class GenericConveyorDriver(ActuatorBase):
+class GenericConveyorDriver(StandardUtilities, ActuatorBase):
     """A belt whose speed follows the command at `acceleration`, never above `max_speed` (m/s); travel integrates.
 
     Stepped through the conveyor ladder (conveyors/conveyor/models.py `step_conveyor`): each `command()` the ideal drive
@@ -412,7 +413,7 @@ _ENCODER_RUNGS = {_encoder_rungs.QuantiserParameters: "M0.quantiser", _encoder_r
                   _encoder_rungs.EccentricityParameters: "M2.eccentricity"}
 
 
-class GenericEncoderDriver(PartBase):
+class GenericEncoderDriver(StandardUtilities, PartBase):
     """A shaft at `angle_rad` (a constant, or a function of time s), quantised to `counts_per_rev`; the reading is the
     quantised angle minus zero_offset, its velocity a first-order low-pass at filter_bandwidth.
 
@@ -479,7 +480,7 @@ class GenericEncoderDriver(PartBase):
 GIB = 2**30
 
 
-class _IdealReader(PartBase):
+class _IdealReader(StandardUtilities, PartBase):
     """What every ideal computer part shares: the reader's `sample_period` (up to `max_sample_period`, s), a read count and
     a clock that advances one period per `read()`. No psutil, no sysfs."""
 
@@ -613,7 +614,7 @@ class GenericNetworkInterfaceDriver(_IdealReader):
                                      send_rate=None if first else 5e4, header=header)
 
 
-class GenericSwitchDriver(ActuatorBase):
+class GenericSwitchDriver(StandardUtilities, ActuatorBase):
     """A relay-switched load (kind "light"; docs/peps/0003) on robot_models' standard switch model (`SteppedSwitch`):
     on and off as commanded, read back, and its dead-man watchdog. No protocol, no device.
 

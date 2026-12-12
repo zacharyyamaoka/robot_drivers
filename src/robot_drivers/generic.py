@@ -51,9 +51,11 @@ from robot_msgs.std import DiagnosticRecord, Header
 from robot_drivers import camera as _camera
 from robot_drivers import servo as _servo
 from robot_models.interfaces.base import ActuatorBase, PartBase, wiggle
+from robot_models.interfaces.core import UtilityResult
 from robot_drivers.camera import CAMERA_FRAMES
 from robot_drivers.foc import model_slot
 from robot_drivers.servo import ServoConfig
+from robot_drivers.utilities import StandardUtilities
 from robot_models.interfaces.signatures import InnerModel
 
 # WHY these defaults (an M0 joint of 0.01 kg.m^2, rigid's and the servo ladder's default inertia): kp = J w^2 and
@@ -266,7 +268,7 @@ def _period_of(model: InnerModel, period_s: float | None) -> tuple[float, int]:
 # ---------------------------------------------------------------------------------------------- the servo
 
 
-class GenericFOCDriver(_TakesMappings, ActuatorBase):
+class GenericFOCDriver(StandardUtilities, _TakesMappings, ActuatorBase):
     """A FOC driver (`robot_drivers.foc.FocDriver`, docs/peps/0004) with a textbook firmware: SERVO on the outside, the
     model slot underneath, pushed through effort commands. One possible implementation of the type; driver_moteus'
     `MoteusServoPart` is another, over the same slot.
@@ -279,11 +281,16 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
     (default: the model's tick, else 1 ms), the firmware running once per model tick. Before the model has computed
     anything (a stepped or free-running one, before its first tick) the firmware senses the joint at rest at 0. `loop` is `PdLoop()` by default, `IdealLoop(inertia)` for the ideal drive. `max_effort` /
     `max_velocity` are the live settings, refused above `effort_limit` / `velocity_limit`; `watchdog_timeout` None
-    gives a board without a watchdog (the setting then reads as unsupported)."""
+    gives a board without a watchdog (the setting then reads as unsupported).
+
+    Beyond the servo's required utilities it offers its optional ones: `clear_faults` (a tripped watchdog), `set_zero`
+    (an offset kept in the board, as moteus keeps its zero offset: a reboot does not clear it) and `startup`
+    (check_comms, then clear_faults)."""
 
     settings_type = ServoConfig
     command_type = ServoCommand
-    UTILITIES = _servo.UTILITIES
+    UTILITIES = _servo.UTILITIES + _servo.OPTIONAL_UTILITIES
+    STARTUP_STEPS = ("check_comms", "clear_faults")
 
     def __init__(self, name: str, *, model: Any, period_s: float | None = None, loop: PdLoop | IdealLoop | None = None,
                  max_effort: float = 4.0, max_velocity: float = 2.0,
@@ -299,6 +306,7 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
         self._stored = FirmwareConfig(float(max_effort), float(max_velocity),
                                         None if watchdog_timeout is None else float(watchdog_timeout))
         self._t = 0.0
+        self._zero_rad = 0.0  # the outside's zero, in the model's frame (set_zero)
         self.firmware = self._power_up()
 
     def _power_up(self) -> FirmwareState:
@@ -315,6 +323,8 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
         self._t += self.period_s
 
     def _command(self, command: ServoCommand) -> None:
+        if self._zero_rad and command.position is not None:  # WHY: the firmware runs in the model's frame
+            command = replace(command, position=np.asarray(command.position, dtype=float) + self._zero_rad)
         self._run(command)
 
     def tick(self) -> None:
@@ -328,7 +338,7 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
         position, velocity = _joint_now(joint)
         effort = getattr(joint, "effort", None)
         effort = effort if effort is not None else np.array([self.firmware.effort_nm])
-        return ServoState(name=(self.name,), position=np.array([position]), velocity=np.array([velocity]),
+        return ServoState(name=(self.name,), position=np.array([position - self._zero_rad]), velocity=np.array([velocity]),
                           effort=np.array([_first(effort, 0.0)]), header=Header(stamp=self._t))
 
     # ---- the watchdog, as data
@@ -363,6 +373,25 @@ class GenericFOCDriver(_TakesMappings, ActuatorBase):
     def _identify(self) -> dict[str, Any]:
         return wiggle(self, amplitude_rad=math.radians(5.0), cycles=3, hz=1.0, period_s=self.period_s)
 
+    # ---- the servo's optional utilities (robot_drivers.servo: ServoDriver.clear_faults / set_zero)
+    def clear_faults(self) -> UtilityResult:
+        return self.run("clear_faults")
+
+    def set_zero(self) -> UtilityResult:
+        return self.run("set_zero")
+
+    def _clear_faults(self) -> dict[str, Any]:
+        tripped = self.firmware.watchdog_tripped
+        if tripped:  # WHY drop the stale command too: cleared, the board waits for a fresh one instead of re-tripping
+            self.firmware = replace(self.firmware, watchdog_tripped=False, command=None, since_command_s=0.0,
+                                    setpoint_rad=None, effort_nm=0.0)
+        return {"changed": tripped}
+
+    def _set_zero(self) -> dict[str, Any]:
+        position, _ = _joint_now(self.inner.read())
+        self._zero_rad = float(position)
+        return {"offset_rad": self._zero_rad, "changed": True}
+
 
 # ---------------------------------------------------------------------------------------------- the camera
 
@@ -372,7 +401,7 @@ def develop_rgb8(color: np.ndarray) -> np.ndarray:
     return np.round(np.clip(np.asarray(color, dtype=float), 0.0, 1.0) * 255).astype(np.uint8)
 
 
-class GenericCamera(_TakesMappings, PartBase):
+class GenericCamera(StandardUtilities, _TakesMappings, PartBase):
     """CAMERA_RGB / CAMERA_RGBD on the outside, CAMERA_MODEL underneath: each `read()` commands one frame from `model`
     at the live exposure and gain (and `pose`, None = the scene's own camera), and develops it. `model` is anything
     with the `camera_model` signature (docs/peps/0013): a part (`camera_model_part`), a stepped callable

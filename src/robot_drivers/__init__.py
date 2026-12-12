@@ -25,6 +25,9 @@ utility is also a method of its own (`driver.reboot()`). The stock driver of eac
 (`ServoTwin`, `CameraTwin`: robot_drivers.twin) is a driver of that type whose inside is a robot_models model, `model`;
 every stock servo and camera driver is one.
 
+Optional utilities (docs/peps/0009), offered by a driver that can and judged by the suite when offered: `startup` and
+`open_console` on every type, the servo's `clear_faults` / `set_zero`, the CAN bus's `scan_ids` / `stop_all`.
+
 WHY a package of its own (Zach, 2026-12-10): "I am proposing a new robot_drivers package. we use the types from robot
 models ... we just make different protocols for the drivers and the acceptance tests for each of them ... anything that
 implements the protocol we can test it via the same thing!" So robot_drivers imports robot_models (the shared contract
@@ -50,7 +53,17 @@ from robot_models.interfaces.core import (
 )
 
 # isort: split
-from robot_drivers.driver_type import DriverDescription, contract, describe, driver_type, utilities_of, utility
+from robot_drivers.driver_type import (
+    COMMON_UTILITIES,
+    DriverDescription,
+    contract,
+    describe,
+    driver_type,
+    optional_utilities_of,
+    utilities_of,
+    utility,
+)
+from robot_drivers.utilities import Console, StandardUtilities, auto_startup
 
 # isort: split
 from robot_drivers.camera import (
@@ -147,7 +160,8 @@ __all__ = [
     "GenericComputeDriver", "GenericCpuDriver", "GenericMemoryDriver", "GenericGpuDriver", "GenericFanDriver",
     "GenericDiskDriver", "GenericNetworkInterfaceDriver", "GenericCanBusDriver", "GenericSwitchDriver",
     "GenericFOCDriver", "GenericCamera",
-    "check", "Report", "driver_type", "utility", "utilities_of", "describe", "DriverDescription", "contract",
+    "check", "Report", "driver_type", "utility", "utilities_of", "optional_utilities_of", "COMMON_UTILITIES",
+    "Console", "StandardUtilities", "auto_startup", "describe", "DriverDescription", "contract",
     "DRIVER_TYPES", "DRIVER_DESCRIPTIONS",
     # messages, settings and the shared vocabulary
     "CAMERA_DRIVERS", "CAMERA_FRAMES", "ComputerConfig", "ComputerState", "ConveyorConfig", "EncoderConfig",

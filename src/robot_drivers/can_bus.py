@@ -24,18 +24,29 @@ it shows itself by naming its address (serial number, USB port), the way a perso
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Protocol, runtime_checkable
+
+import numpy as np
 
 # WHY robot_msgs' messages, re-exported here (as ServoConfig): like_keras records and transports only robot_msgs
 # messages, so the part, the component and the recording carry one dataclass.
-from robot_msgs.control import CAN_BUS_STATES, CanBusConfig, CanBusStatus, DeviceAddress, address_key
+from robot_msgs.control import (
+    CAN_BUS_STATES,
+    CanBusConfig,
+    CanBusStatus,
+    DeviceAddress,
+    ServoCommand,
+    address_key,
+)
 from robot_msgs.std import Header
 
 from robot_models.interfaces.base import PartBase
 from robot_models.interfaces.core import Part, UtilityResult
 from robot_drivers._renames import renamed
-from robot_drivers.driver_type import driver_type, utilities_of, utility
+from robot_drivers.driver_type import driver_type, optional_utilities_of, utilities_of, utility
 from robot_drivers.pages import CAN_BUS_PAGE
+from robot_drivers.utilities import Console, StandardUtilities
 
 # ISO 11898-1 fault confinement thresholds on the transmit / receive error counters (TEC / REC).
 WARNING_COUNT = 96
@@ -80,8 +91,19 @@ class CanBusDriver(Part, Protocol):
                      "anything on the bus")
     def identify(self) -> UtilityResult: ...
 
+    # optional: the bus-level utilities (docs/research/driver-utilities-2026-12-11.md §b, §2: the bus owns the transport)
+    @utility(title="Find devices (scan CAN IDs)", effect="query", optional=True,
+             summary="list every id that answers on this bus, against the ids expected there")
+    def scan_ids(self) -> UtilityResult: ...
+
+    @utility(title="Stop all", effect="interrupts", optional=True,
+             summary="stop every motor on this bus now (each takes its stop mode: no effort)")
+    def stop_all(self) -> UtilityResult: ...
+
 
 UTILITIES = utilities_of(CanBusDriver)
+OPTIONAL_UTILITIES = optional_utilities_of(CanBusDriver, common=False)
+SCAN_IDS, STOP_ALL = OPTIONAL_UTILITIES
 CHECK_COMMS, REBOOT, IDENTIFY = UTILITIES
 RESET = REBOOT  # its name before the rename to reboot (docs/peps/0008)
 
@@ -91,20 +113,30 @@ CAN_BUS = CanBusDriver.__contract__
 # WHY here and not in ideal.py: the M0 lives beside its contract, so the contract lands as one self-contained module.
 
 
-class GenericCanBusDriver(PartBase):
+class GenericCanBusDriver(StandardUtilities, PartBase):
     """A made-up CAN-FD bus at 1 Mbit/s arbitration and 5 Mbit/s data, `frame_rate_hz` frames each way. Each `read()`
     advances one `period_s`: the frame counts grow, the transmit error counter grows by `tx_errors_per_read` (0: a
     healthy bus), and the state follows the counters (`bus_state`). `reboot` restarts the controller: stored
     settings, counters cleared, back to active. Refuses an arbitration bitrate above 1 Mbit/s (ISO 11898-1's ceiling)
-    and a data bitrate slower than arbitration."""
+    and a data bitrate slower than arbitration.
+
+    Its optional utilities: `scan_ids` (the `devices` that answer their `check_comms`, by CAN id, against
+    `expected_ids`), `stop_all` (each device takes a stop command: no effort), `startup` (check_comms, scan_ids) and,
+    with a `console`, `open_console` (`{ids}`: the answering ids, comma-joined; `{port}`: the adapter's address key)."""
 
     settings_type = CanBusConfig
-    UTILITIES = UTILITIES
+    UTILITIES = UTILITIES + OPTIONAL_UTILITIES
+    STARTUP_STEPS = ("check_comms", "scan_ids")
 
     def __init__(self, name: str = "can0", *, adapter: DeviceAddress | None = None, frame_rate_hz: float = 1000.0,
                  period_s: float = 0.01, tx_errors_per_read: int = 0, nominal_bitrate: float = 1e6,
-                 data_bitrate: float = 5e6, fd: bool = True, termination: bool = True) -> None:
+                 data_bitrate: float = 5e6, fd: bool = True, termination: bool = True,
+                 devices: Mapping[int, Any] | None = None, expected_ids: tuple[int, ...] = (),
+                 console: Console | None = None) -> None:
         super().__init__(name)
+        self.devices = dict(devices or {})
+        self.expected_ids = tuple(int(each) for each in expected_ids)
+        self.console = console
         self.adapter, self.frame_rate_hz, self.period_s = adapter, float(frame_rate_hz), float(period_s)
         self.tx_errors_per_read = int(tx_errors_per_read)
         self._stored = {"nominal_bitrate": float(nominal_bitrate), "data_bitrate": float(data_bitrate), "fd": bool(fd),
@@ -148,6 +180,35 @@ class GenericCanBusDriver(PartBase):
 
     def _identify(self) -> dict[str, Any]:
         return {"adapter": address_key(self.adapter) if self.adapter is not None else "", "name": self.name}
+
+    # ---- the bus's optional utilities (CanBusDriver.scan_ids / stop_all)
+    def scan_ids(self) -> UtilityResult:
+        return self.run("scan_ids")
+
+    def stop_all(self) -> UtilityResult:
+        return self.run("stop_all")
+
+    def _answering(self) -> list[int]:
+        return sorted(can_id for can_id, device in self.devices.items() if device.run("check_comms").ok)
+
+    def _scan_ids(self) -> dict[str, Any]:
+        ids = self._answering()
+        missing = [each for each in self.expected_ids if each not in ids]
+        unexpected = [each for each in ids if self.expected_ids and each not in self.expected_ids]
+        return {"ids": _joined(ids), "count": len(ids), "missing": _joined(missing), "unexpected": _joined(unexpected)}
+
+    def _stop_all(self) -> dict[str, Any]:
+        for device in self.devices.values():
+            device.command(ServoCommand(name=(device.name,), position=np.array([np.nan]), mode=("stop",)))
+        return {"stopped": len(self.devices)}
+
+    def console_fields(self) -> dict[str, Any]:
+        return {"name": self.name, "ids": _joined(self._answering()),
+                "port": address_key(self.adapter) if self.adapter is not None else ""}
+
+
+def _joined(ids: list[int]) -> str:
+    return ",".join(str(each) for each in ids)
 
 
 # WHY (robot_msgs 0.37, Zach 2026-12-11: "settings are just configuration"): the old *Settings names import, warning.

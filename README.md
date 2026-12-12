@@ -47,6 +47,15 @@ class ServoDriver(Part, Protocol):
     @utility(title="Identify (wiggle)", effect="moves",
              summary="a slow +-5 deg wiggle about where it is, three cycles at ~1 Hz, then hold where it started")
     def identify(self) -> UtilityResult: ...
+
+    # optional: a driver that offers one is checked on it; one that does not still is a ServoDriver
+    @utility(title="Clear faults", effect="changes", optional=True,
+             summary="acknowledge latched faults (a tripped watchdog) so the joint answers commands again; no motion")
+    def clear_faults(self) -> UtilityResult: ...
+
+    @utility(title="Set zero here…", effect="changes", optional=True,
+             summary="where the joint is now reads as zero from here on; it does not move")
+    def set_zero(self) -> UtilityResult: ...
 ```
 <!-- --8<-- [end:protocol] -->
 

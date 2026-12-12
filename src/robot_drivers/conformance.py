@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import inspect
 import math
+import re
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, fields, replace
@@ -41,6 +42,7 @@ from robot_msgs.std import DiagnosticRecord
 from robot_msgs.std.diagnostic_record import MODES
 
 from robot_drivers import RgbdFrame, SpectralFrame
+from robot_drivers.driver_type import optional_utilities_of
 from robot_models.interfaces import Contract, Utility, UtilityResult, same_value, settings_changes, settings_values
 
 # WHY these tolerances: they test that a command has its effect, not a plant's accuracy (that is the grid's job).
@@ -217,6 +219,8 @@ def check_no_threads(case: Case) -> None:
 
 
 def check_utilities(case: Case) -> None:
+    """Every standard utility offered; every OPTIONAL one the part offers declared as its type declares it, and, on a
+    simulated part, doing what it says (startup idempotent, set_zero reading zero, the rest ok)."""
     with _Opened(case) as part:
         offered = part.utilities()
         assert isinstance(offered, tuple) and all(isinstance(u, Utility) for u in offered), "utilities() is a tuple of Utility"
@@ -224,6 +228,70 @@ def check_utilities(case: Case) -> None:
         assert len(names) == len(set(names)), f"utility names repeat: {names}"
         missing = sorted(set(case.contract.utilities) - set(names))
         assert not missing, f"standard utilities {missing} missing (offers {names})"
+        extras = _offered_optional(part, case.contract)
+        simulated = part.simulated is True
+    # WHY folded into this check, not columns of their own: every driver's matrix keeps its columns and counts
+    # ("ServoDriver: 15 pass"), and a driver offering none of them is judged exactly as before.
+    if simulated:
+        for name in extras:
+            _OPTIONAL_RUNS.get(name, _runs_ok)(case, name)
+
+
+_CONSOLE_TITLE = re.compile(r"^Open console \([^()]+\)$")
+SET_ZERO_RAD = 1e-3
+"""How far from zero a joint may read right after `set_zero` (a twin that moves between the two calls)."""
+
+
+def _offered_optional(part: Any, contract: Contract) -> list[str]:
+    """The optional utilities `part` offers, each checked against its declaration (side effect, title)."""
+    declared = {u.name: u for u in optional_utilities_of(contract.protocol)}
+    found = []
+    for utility in part.utilities():
+        want = declared.get(utility.name)
+        if want is None:
+            continue
+        found.append(utility.name)
+        effects = (want.side_effect, "query") if utility.name == "startup" else (want.side_effect,)
+        assert utility.side_effect in effects, (
+            f"optional utility {utility.name!r} is declared {want.side_effect!r} on {contract.protocol.__name__}; the "
+            f"part offers it as {utility.side_effect!r}")
+        titled = utility.title == want.title or (utility.name == "open_console" and _CONSOLE_TITLE.match(utility.title))
+        assert titled, f"optional utility {utility.name!r} is titled {want.title!r}, not {utility.title!r}"
+    return found
+
+
+def _runs_ok(case: Case, name: str) -> Any:
+    with _Opened(case) as part:
+        part.read()
+        result = part.run(name)
+        assert result.ok and result.name == name, f"{name}: {result}"
+        return result
+
+
+def _startup_twice(case: Case, name: str) -> None:
+    with _Opened(case) as part:
+        part.read()
+        first, second = part.run(name), part.run(name)
+        assert first.ok and second.ok, f"startup: {first if not first.ok else second}"
+        changed = second.values.get("changed", 0)
+        assert not changed, f"startup is not idempotent: a second run changed {changed} step(s) ({second.values})"
+
+
+def _set_zero_reads_zero(case: Case, name: str) -> None:
+    with _Opened(case) as part:
+        if not (_actuator(case) and hasattr(part.read(), "position")):
+            return
+        result = part.run(name)
+        assert result.ok, f"set_zero: {result}"
+        now = _position(part)
+        assert abs(now) <= SET_ZERO_RAD, f"after set_zero the joint reads {math.degrees(now):.3f} deg, not 0"
+
+
+def _console_not_run(case: Case, name: str) -> None:
+    """open_console launches the maker's tool: the suite checks its declaration and dry run (check_dry_run) only."""
+
+
+_OPTIONAL_RUNS = {"startup": _startup_twice, "set_zero": _set_zero_reads_zero, "open_console": _console_not_run}
 
 
 def check_lifecycle(case: Case) -> None:
