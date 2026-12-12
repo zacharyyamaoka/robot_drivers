@@ -28,16 +28,16 @@ models ... we just make different protocols for the drivers and the acceptance t
 implements the protocol we can test it via the same thing!" So robot_drivers imports robot_models (the shared contract
 vocabulary in `robot_models.interfaces.core`, the inner contracts JOINT_MODEL / CAMERA_MODEL and the models), never the
 reverse. WHY the protocol is the contract (Zach, 2026-12-11: "isn't the protocol literally the contract?"): each
-`...Driver` protocol carries its `Contract` as `__contract__` (`@driver_type`); the upper-case constants (SERVO,
-CAMERA_RGBD, ...) are those derived contracts, kept for the code that reads a Contract. The old names (Servo, Camera,
-IdealServo, ...) still import, with a DeprecationWarning.
+`...Driver` protocol carries its description as `__contract__` (`@driver_type`); `describe(ServoDriver)` returns it, a
+`DriverDescription` (robot_models' `Contract` record: "just serializing the protocol as raw data", Zach 2026-12-11).
+The upper-case constants (SERVO, CAMERA_RGBD, ...) are those derived descriptions, kept for the code that reads one.
+The old names (Servo, Camera, IdealServo, Contract, ...) still import, with a DeprecationWarning.
 """
 
 from robot_models.interfaces.core import (
     PART_CALLS,
     SIDE_EFFECTS,
     STANDARD_TITLES,
-    Contract,
     Part,
     Utility,
     UtilityResult,
@@ -48,7 +48,7 @@ from robot_models.interfaces.core import (
 )
 
 # isort: split
-from robot_drivers.driver_type import contract, driver_type, utilities_of, utility
+from robot_drivers.driver_type import DriverDescription, contract, describe, driver_type, utilities_of, utility
 
 # isort: split
 from robot_drivers.camera import (
@@ -87,11 +87,14 @@ from robot_drivers.gripper import GRIPPER, GripperDriver, GripperConfig
 from robot_drivers.servo import SERVO, ServoDriver, ServoConfig
 from robot_drivers.switch import SWITCH_KINDS, SWITCH_LIGHT, SwitchDriver, SwitchConfig
 
-CONTRACTS: dict[str, Contract] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS, SWITCH_LIGHT)}
+CONTRACTS: dict[str, DriverDescription] = {c.key: c for c in (SERVO, CAMERA_RGB, CAMERA_RGBD, CAMERA_HYPERSPECTRAL, GRIPPER, CONVEYOR, ENCODER, COMPUTE, CPU, MEMORY, GPU, FAN, DISK, NETWORK_INTERFACE, CAN_BUS, SWITCH_LIGHT)}
 """Every part outside by key: ``servo``, ``camera/rgb``, ``camera/rgbd``, ``camera/hyperspectral``, ``gripper``,
 ``conveyor``, ``encoder``, ``compute`` and the computer's own parts ``cpu``, ``memory``, ``gpu``, ``fan``, ``disk``,
 ``network_interface``; ``can_bus``, a CAN adapter's bus; ``switch/light``, a relay-switched light (docs/peps/0003). Each
 is its protocol's ``__contract__``. The inner seams (JOINT_MODEL, CAMERA_MODEL) are robot_models' ``INNER_CONTRACTS``."""
+
+DRIVER_DESCRIPTIONS = CONTRACTS
+"""Every driver type's description by key (the same dict as CONTRACTS, its name before the description rename)."""
 
 DRIVER_TYPES: dict[str, type] = {key: c.protocol for key, c in CONTRACTS.items()}
 """Every driver type (protocol) by contract key."""
@@ -140,11 +143,12 @@ __all__ = [
     "GenericComputeDriver", "GenericCpuDriver", "GenericMemoryDriver", "GenericGpuDriver", "GenericFanDriver",
     "GenericDiskDriver", "GenericNetworkInterfaceDriver", "GenericCanBusDriver", "GenericSwitchDriver",
     "GenericFOCDriver", "GenericCamera",
-    "check", "Report", "driver_type", "utility", "utilities_of", "contract", "DRIVER_TYPES",
+    "check", "Report", "driver_type", "utility", "utilities_of", "describe", "DriverDescription", "contract",
+    "DRIVER_TYPES", "DRIVER_DESCRIPTIONS",
     # messages, settings and the shared vocabulary
     "CAMERA_DRIVERS", "CAMERA_FRAMES", "ComputerConfig", "ComputerState", "ConveyorConfig", "EncoderConfig",
     "GripperConfig", "ReaderConfig", "RgbdFrame", "ServoConfig", "SpectralFrame", "SwitchConfig", "SWITCH_KINDS",
-    "Contract", "PART_CALLS", "Part", "SIDE_EFFECTS", "STANDARD_TITLES", "Utility", "UtilityResult", "finite_or_none",
+    "PART_CALLS", "Part", "SIDE_EFFECTS", "STANDARD_TITLES", "Utility", "UtilityResult", "finite_or_none",
     "same_value", "settings_changes", "settings_values", "ActuatorBase", "PartBase", "model_slot",
     # adapters
     "HardwareInterfaceCamera", "HardwareInterfaceServo", "ServoConveyor", "ServoEncoder", "ServoGripper", "TaggedFrame",
@@ -170,6 +174,8 @@ _RENAMED: dict[str, str] = {
     "ComputerSettings": "ComputerConfig", "ConveyorSettings": "ConveyorConfig", "EncoderSettings": "EncoderConfig",
     "GripperSettings": "GripperConfig", "ReaderSettings": "ReaderConfig", "ServoSettings": "ServoConfig",
     "SwitchSettings": "SwitchConfig",
+    # WHY (Zach, 2026-12-11: the Contract is "just serializing the protocol as raw data"): a driver type's description.
+    "Contract": "DriverDescription",
 }
 
 

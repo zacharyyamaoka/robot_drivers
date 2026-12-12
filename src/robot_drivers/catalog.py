@@ -1,8 +1,14 @@
-"""The contract catalog: every contract's page and standard utilities as one JSON file, generated, committed, and shipped
-in the wheel (``robot_drivers/contracts.json``).
+"""The driver descriptions: every driver type's page and standard utilities as one JSON file, generated, committed, and
+shipped in the wheel (``robot_drivers/driver_descriptions.json``; ``contracts.json``, its name before the description
+rename, is a symlink to it and ships as a copy).
 
-    robot-drivers contracts --write      # regenerate src/robot_drivers/contracts.json from CONTRACTS
-    robot-drivers contracts --check      # THE GATE: exit 1 when the committed file is stale
+    robot-drivers descriptions --write   # regenerate src/robot_drivers/driver_descriptions.json from CONTRACTS
+    robot-drivers descriptions --check   # THE GATE: exit 1 when the committed file is stale (`contracts` still works)
+
+WHY renamed (Zach, 2026-12-11: the Contract is "just serializing the protocol as raw data"): each entry describes a
+protocol, it is not a second contract. WHY the old name and schema stay: RobotDx (io-monitor io_facts/contract_catalog.py)
+reads ``contracts.json`` from a driver's env and gates on the ``robot-drivers-contracts/1`` schema; a driver pinning this
+version must keep showing pages. Drop the symlink once RobotDx reads the new name.
 
     from robot_drivers import catalog
     catalog.build()["contracts"]["servo"]["utilities"]   # [{"name": "check_comms", "title": ..., ...}, ...]
@@ -34,7 +40,10 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "robot-drivers-contracts/1"
-PATH = Path(__file__).with_name("contracts.json")
+PATH = Path(__file__).with_name("driver_descriptions.json")
+LEGACY_NAME = "contracts.json"
+LEGACY_PATH = PATH.with_name(LEGACY_NAME)
+"""The catalog's name before the description rename: a relative symlink to PATH (a real copy in the wheel)."""
 UTILITY_KEYS = ("name", "title", "summary", "side_effect")
 
 
@@ -88,30 +97,51 @@ def text(data: dict | None = None) -> str:
     return json.dumps(build() if data is None else data, indent=1, ensure_ascii=False) + "\n"
 
 
+def _legacy(path: Path) -> Path:
+    return path.with_name(LEGACY_NAME)
+
+
 def write(path: Path = PATH) -> bool:
-    """Write the catalog to ``path``; True when the file changed."""
+    """Write the catalog to ``path`` and point ``contracts.json`` beside it at it; True when anything changed."""
     path = Path(path)
     new = text()
     old = path.read_text(encoding="utf-8") if path.is_file() else None
-    if new == old:
-        return False
-    path.write_text(new, encoding="utf-8")
-    return True
+    changed = new != old
+    if changed:
+        path.write_text(new, encoding="utf-8")
+    legacy = _legacy(path)
+    if legacy != path and not (legacy.is_symlink() and legacy.readlink() == Path(path.name)):
+        if legacy.is_symlink() or legacy.exists():
+            legacy.unlink()
+        legacy.symlink_to(path.name)
+        changed = True
+    return changed
 
 
-def check(path: Path = PATH) -> list[str]:
-    """What is wrong with the committed catalog at ``path`` ([] = it equals ``build()``)."""
-    path = Path(path)
+_WRITE = "run `robot-drivers descriptions --write` (was `robot-drivers contracts --write`)"
+
+
+def _stale(path: Path, new: str) -> list[str]:
     if not path.is_file():
-        return [f"{path} is missing: run `robot-drivers contracts --write`"]
+        return [f"{path} is missing: {_WRITE}"]
     old = path.read_text(encoding="utf-8")
-    new = text()
     if old == new:
         return []
     diff = list(difflib.unified_diff(old.splitlines(), new.splitlines(), "committed", "generated", lineterm="", n=1))
     shown = "\n".join(diff[:40]) + ("\n..." if len(diff) > 40 else "")
-    return [f"{path} is stale (it does not equal the contracts in code): run `robot-drivers contracts --write`\n{shown}"]
+    return [f"{path} is stale (it does not equal the driver types in code): {_WRITE}\n{shown}"]
 
 
-__all__ = ["PATH", "SCHEMA", "UTILITY_KEYS", "build", "check", "contract_entry", "contract_utilities", "text", "version",
+def check(path: Path = PATH) -> list[str]:
+    """What is wrong with the committed catalog at ``path`` and its old name beside it ([] = both equal ``build()``)."""
+    path = Path(path)
+    new = text()
+    problems = _stale(path, new)
+    legacy = _legacy(path)
+    if legacy != path and not problems:
+        problems = _stale(legacy, new)
+    return problems
+
+
+__all__ = ["LEGACY_NAME", "LEGACY_PATH", "PATH", "SCHEMA", "UTILITY_KEYS", "build", "check", "contract_entry", "contract_utilities", "text", "version",
            "write"]

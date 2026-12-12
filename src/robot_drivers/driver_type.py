@@ -144,8 +144,22 @@ def driver_type(part_type: str, *, page: Any = None, kind: str = "") -> Callable
     return decorate
 
 
-def contract(protocol: type) -> Contract:
-    """`protocol.__contract__`, or a TypeError naming the decorator when it is not a driver type."""
+DriverDescription = Contract
+"""A driver type's description: its protocol serialized as plain data (part type, protocol, settings / read / command
+types, the standard utilities, kind, page). robot_models' `Contract` record under the name it has here.
+
+WHY "description" (Zach, 2026-12-11: the Contract is "just serializing the protocol as raw data"): the protocol is the
+contract (docs/peps/0008); this record only describes it, for readers that cannot import a protocol (RobotDx reads it
+as `driver_descriptions.json`). WHY an alias and not a class of its own: robot_models owns the record and every reader
+(conformance, like_keras components, RobotDx) takes it; renaming the class there is a separate cross-repo change."""
+
+
+def describe(protocol: type) -> DriverDescription:
+    """`protocol`'s description (`protocol.__contract__`), or a TypeError naming the decorator when it is not a driver
+    type.
+
+        describe(ServoDriver)   # DriverDescription("servo", ServoDriver, ServoConfig, ServoState, ServoCommand, ...)
+    """
     found = getattr(protocol, CONTRACT_ATTRIBUTE, None) if isinstance(protocol, type) else None
     if not isinstance(found, Contract):
         raise TypeError(f"{getattr(protocol, '__name__', protocol)!r} is not a driver type: decorate its protocol with "
@@ -153,5 +167,8 @@ def contract(protocol: type) -> Contract:
     return found
 
 
-__all__ = ["CONTRACT_ATTRIBUTE", "DriverTypeMeta", "contract", "contract_of_protocol", "driver_type", "utilities_of",
-           "utility"]
+contract = describe  # WHY kept: its name before the description rename; DriverTests, check() and driver repos call it
+
+
+__all__ = ["CONTRACT_ATTRIBUTE", "DriverDescription", "DriverTypeMeta", "contract", "contract_of_protocol", "describe",
+           "driver_type", "utilities_of", "utility"]

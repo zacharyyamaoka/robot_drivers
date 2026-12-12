@@ -6,7 +6,7 @@
     robot-drivers check [<repo> ...]     # THE GATE: red (exit 1) on any wrong declaration; no repo = every driver
     robot-drivers add <repo> --from-device 1-3   # read a plugged device (sysfs only), write its [[driver.match]]
     robot-drivers match [<device> ...]   # which driver claims each plugged device, and how strongly
-    robot-drivers contracts --check      # the contract catalog (robot_drivers/contracts.json) equals the code; --write
+    robot-drivers descriptions --check   # robot_drivers/driver_descriptions.json equals the code; --write (was `contracts`)
     robot-drivers install-rules          # udev node permissions only (prints the sudo line); start / stop / status a
                                          # device: `lk start|stop|status <device>` (like_keras, docs/peps/0006)
 
@@ -832,18 +832,21 @@ def main(argv: list[str] | None = None) -> int:
                               "robot-drivers deploy; ~ when none is deployed)")
     matcher.add_argument("--json", action="store_true")
     matcher.add_argument("--sysfs-root", type=Path, default=Path("/"), help=argparse.SUPPRESS)
-    contracts = sub.add_parser("contracts", help="the contract catalog robot_drivers/contracts.json: --check or --write")
-    mode = contracts.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--check", action="store_true", help="exit 1 when the committed catalog does not equal the code")
-    mode.add_argument("--write", action="store_true", help="regenerate it from robot_drivers.CONTRACTS")
-    contracts.add_argument("--path", type=Path, default=None, help=argparse.SUPPRESS)
+    # WHY two names: `descriptions` since the description rename (2026-12-11); `contracts` kept for CI and RobotDx docs
+    for command, what in (("descriptions", "the driver descriptions robot_drivers/driver_descriptions.json"),
+                          ("contracts", "the same as `descriptions` (its name before the rename)")):
+        catalog_command = sub.add_parser(command, help=f"{what}: --check or --write")
+        mode = catalog_command.add_mutually_exclusive_group(required=True)
+        mode.add_argument("--check", action="store_true", help="exit 1 when the committed file does not equal the code")
+        mode.add_argument("--write", action="store_true", help="regenerate it from robot_drivers.CONTRACTS")
+        catalog_command.add_argument("--path", type=Path, default=None, help=argparse.SUPPRESS)
     from robot_drivers import launcher  # noqa: PLC0415
 
     launcher.add_commands(sub)  # PEP 0006: install-rules, deploy (start / stop / status: `lk`, like_keras A79)
     args = parser.parse_args(argv)
     if args.command in ("install-rules", "deploy"):
         return launcher.run_command(args)
-    if args.command == "contracts":
+    if args.command in ("descriptions", "contracts"):
         from robot_drivers import catalog  # noqa: PLC0415
 
         path = args.path or catalog.PATH
@@ -852,7 +855,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{'wrote' if changed else 'unchanged'} {path}")
             return 0
         problems = catalog.check(path)
-        print("\n".join(problems) if problems else f"PASS {path} equals the contracts in code")
+        print("\n".join(problems) if problems else f"PASS {path} equals the driver types in code")
         return 1 if problems else 0
     if args.command == "check":
         repos = args.repos or declared_repos(args.roots)
